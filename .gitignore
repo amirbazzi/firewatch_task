@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# ROS2 build outputs
+build/
+install/
+log/
+
+# PX4 / Gazebo logs
+*.ulg
+*.log
+*.bag
+*.db3
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Large temporary files
+*.zip
+/tmp/

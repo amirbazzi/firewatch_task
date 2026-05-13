@@ -1,0 +1,3281 @@
+<?xml version="1.0" ?>
+<sdf version="1.9">
+  <model name="osm_qatar_city">
+    <static>true</static>
+
+    <link name="ground">
+      <pose>0 0 -0.02 0 0 0</pose>
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>420.0 420.0 0.04</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>420.0 420.0 0.04</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.35 0.55 0.28 1</ambient>
+          <diffuse>0.35 0.55 0.28 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_1">
+      <pose>-118.798 82.808 0.015 0 0 -1.3860</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>10.571 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_2">
+      <pose>-114.603 78.123 0.015 0 0 0.1571</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.528 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_3">
+      <pose>-42.734 72.104 0.015 0 0 1.5888</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>16.357 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_4">
+      <pose>-50.664 71.947 0.015 0 0 -1.5321</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>16.488 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_5">
+      <pose>-46.932 80.233 0.015 0 0 0.0120</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>8.103 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_6">
+      <pose>-112.279 83.758 0.015 0 0 1.7448</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>10.404 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_7">
+      <pose>-101.295 79.099 0.015 0 0 0.0461</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>20.189 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_8">
+      <pose>-71.097 79.874 0.015 0 0 0.0154</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>40.233 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_9">
+      <pose>-33.783 95.067 0.015 0 0 1.5717</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>10.343 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_10">
+      <pose>-62.566 89.979 0.015 0 0 3.1387</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>57.574 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_11">
+      <pose>-96.939 90.173 0.015 0 0 3.1217</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>11.176 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_12">
+      <pose>-107.853 89.583 0.015 0 0 -3.0107</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>10.746 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_13">
+      <pose>-33.783 95.067 0.015 0 0 -1.5699</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>10.343 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_14">
+      <pose>-116.474 88.442 0.015 0 0 -3.0091</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.648 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_15">
+      <pose>-113.644 91.864 0.015 0 0 1.7253</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.037 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_16">
+      <pose>-114.321 96.407 0.015 0 0 1.7060</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>3.150 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_17">
+      <pose>-114.761 99.667 0.015 0 0 1.7042</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>3.428 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_18">
+      <pose>-115.369 104.637 0.015 0 0 1.6864</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.586 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_19">
+      <pose>-116.069 111.184 0.015 0 0 1.6680</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.584 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_20">
+      <pose>-116.642 117.743 0.015 0 0 1.6481</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.584 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_21">
+      <pose>-117.055 124.314 0.015 0 0 1.6190</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.584 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_22">
+      <pose>-117.274 128.770 0.015 0 0 1.6220</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.339 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_23">
+      <pose>-117.499 131.100 0.015 0 0 1.7123</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.348 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_24">
+      <pose>-117.966 133.391 0.015 0 0 1.8317</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.336 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_25">
+      <pose>-118.704 135.608 0.015 0 0 1.9524</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.347 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_26">
+      <pose>-119.670 135.660 0.015 0 0 -2.0427</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.329 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_27">
+      <pose>-120.543 133.508 0.015 0 0 -1.8694</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.332 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_28">
+      <pose>-121.037 131.242 0.015 0 0 -1.7016</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.324 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_29">
+      <pose>-121.139 128.927 0.015 0 0 -1.5280</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>2.327 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_30">
+      <pose>-120.993 123.673 0.015 0 0 -1.5473</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>8.185 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_31">
+      <pose>-120.710 111.587 0.015 0 0 -1.5474</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>15.993 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_32">
+      <pose>-120.451 100.575 0.015 0 0 -1.5469</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>6.036 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_33">
+      <pose>-120.356 96.589 0.015 0 0 -1.5462</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>1.938 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="road_34">
+      <pose>-120.050 91.812 0.015 0 0 -1.4970</pose>
+
+      <visual name="visual">
+        <geometry>
+          <box>
+            <size>7.637 4.000 0.03</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.05 0.05 0.05 1</ambient>
+          <diffuse>0.05 0.05 0.05 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_1">
+      <pose>74.251 61.498 1.500 0 0 0.0257</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.233 11.475 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.233 11.475 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.598 11.705 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_2">
+      <pose>49.712 61.489 1.500 0 0 -1.5750</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>9.956 17.011 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>9.956 17.011 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>10.155 17.351 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_3">
+      <pose>25.684 63.293 1.500 0 0 -3.1201</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.670 11.131 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.670 11.131 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.983 11.353 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_4">
+      <pose>-1.141 62.307 1.500 0 0 1.5854</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>12.226 13.096 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>12.226 13.096 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>12.471 13.358 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_5">
+      <pose>-24.639 60.990 1.500 0 0 0.0795</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.220 11.884 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.220 11.884 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.505 12.121 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_6">
+      <pose>-69.677 62.333 1.500 0 0 -0.0348</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.051 12.323 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.051 12.323 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.332 12.570 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_7">
+      <pose>-93.583 60.364 1.500 0 0 -2.5678</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.727 10.983 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.727 10.983 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.062 11.203 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_8">
+      <pose>-121.658 54.348 1.500 0 0 -2.8182</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>12.845 11.004 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>12.845 11.004 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>13.102 11.224 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_9">
+      <pose>-144.545 42.323 1.500 0 0 -2.1680</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.877 12.084 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.877 12.084 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.175 12.325 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_10">
+      <pose>-167.779 -0.229 1.500 0 0 3.0227</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.473 8.281 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.473 8.281 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>16.802 8.446 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_11">
+      <pose>-181.075 20.727 1.500 0 0 -1.6650</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.124 9.405 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.124 9.405 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.426 9.593 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_12">
+      <pose>-154.330 -20.129 1.500 0 0 1.6214</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.919 8.646 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.919 8.646 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>16.238 8.819 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_13">
+      <pose>-129.056 -60.803 1.500 0 0 -1.7331</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.532 8.856 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.532 8.856 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.843 9.033 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_14">
+      <pose>-69.683 -97.943 1.500 0 0 2.3349</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>17.268 7.554 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>17.268 7.554 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.613 7.705 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_15">
+      <pose>-92.494 -120.876 1.500 0 0 -0.1929</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>13.783 8.190 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>13.783 8.190 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.059 8.354 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_16">
+      <pose>-76.021 -139.489 1.500 0 0 -1.6952</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.933 9.659 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.933 9.659 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.272 9.853 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_17">
+      <pose>-63.105 -159.654 1.500 0 0 2.9460</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>17.123 8.770 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>17.123 8.770 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.465 8.945 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_18">
+      <pose>113.992 -116.448 1.500 0 0 -0.0736</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>17.338 11.008 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>17.338 11.008 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.685 11.228 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_19">
+      <pose>72.572 -158.218 1.500 0 0 -1.9784</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.562 9.330 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.562 9.330 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.874 9.517 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_20">
+      <pose>86.605 -142.849 1.500 0 0 3.0963</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.229 10.145 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.229 10.145 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>16.554 10.348 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_21">
+      <pose>1.239 -158.382 1.500 0 0 -2.4333</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.574 11.326 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.574 11.326 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.865 11.552 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_22">
+      <pose>-17.837 -138.406 1.500 0 0 2.3749</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.684 12.354 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.684 12.354 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.998 12.601 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_23">
+      <pose>36.157 -124.738 1.500 0 0 -2.3456</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.982 10.196 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.982 10.196 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.322 10.400 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_24">
+      <pose>16.700 -141.507 1.500 0 0 -0.8133</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.071 13.698 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.071 13.698 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.352 13.972 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_25">
+      <pose>47.732 -108.847 1.500 0 0 -2.3377</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.080 11.043 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.080 11.043 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>16.401 11.263 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_26">
+      <pose>62.837 -83.269 1.500 0 0 -2.2030</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.901 9.453 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.901 9.453 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>19.279 9.642 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_27">
+      <pose>66.100 -59.071 1.500 0 0 3.1383</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.633 12.514 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.633 12.514 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>19.005 12.764 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_28">
+      <pose>2.850 -59.349 1.500 0 0 -1.5509</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>10.045 17.154 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>10.045 17.154 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>10.246 17.497 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_29">
+      <pose>-20.296 -57.705 1.500 0 0 3.0914</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>17.450 9.117 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>17.450 9.117 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.799 9.299 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_30">
+      <pose>22.994 -53.519 1.500 0 0 -1.5572</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>13.433 13.770 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>13.433 13.770 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>13.702 14.045 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_31">
+      <pose>-8.169 -91.925 1.500 0 0 -2.4790</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>56.656 21.941 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>56.656 21.941 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>57.789 22.380 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_32">
+      <pose>-28.580 19.243 1.500 0 0 0.0039</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>10.659 13.421 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>10.659 13.421 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>10.872 13.690 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_33">
+      <pose>-5.333 15.102 1.500 0 0 3.0698</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.223 10.384 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.223 10.384 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.507 10.592 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_34">
+      <pose>19.292 15.037 1.500 0 0 -0.2694</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.466 8.435 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.466 8.435 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.755 8.604 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_35">
+      <pose>42.510 14.428 1.500 0 0 -2.3629</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>11.577 10.174 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>11.577 10.174 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>11.809 10.377 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_36">
+      <pose>41.697 -10.801 1.500 0 0 2.5933</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.633 9.600 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.633 9.600 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.925 9.792 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_37">
+      <pose>20.545 -9.731 1.500 0 0 -2.5105</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>11.717 11.242 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>11.717 11.242 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>11.951 11.467 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_38">
+      <pose>-6.892 -10.014 1.500 0 0 -3.1271</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>12.424 7.807 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>12.424 7.807 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>12.673 7.963 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_39">
+      <pose>-28.109 -13.977 1.500 0 0 -3.1377</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>9.451 14.905 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>9.451 14.905 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>9.640 15.203 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_40">
+      <pose>65.470 -13.095 1.500 0 0 -0.8755</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>12.468 11.866 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>12.468 11.866 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>12.717 12.103 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_41">
+      <pose>66.297 18.950 1.500 0 0 -1.6173</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>19.605 10.814 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>19.605 10.814 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>19.997 11.030 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_42">
+      <pose>110.100 -83.657 1.500 0 0 2.4165</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>14.160 8.503 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>14.160 8.503 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>14.443 8.673 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_43">
+      <pose>110.091 -61.642 1.500 0 0 0.8019</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>12.822 12.564 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>12.822 12.564 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>13.079 12.815 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_44">
+      <pose>110.007 -37.203 1.500 0 0 2.4482</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>11.336 8.961 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>11.336 8.961 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>11.562 9.140 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_45">
+      <pose>109.859 -14.690 1.500 0 0 0.8635</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>17.422 10.671 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>17.422 10.671 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>17.771 10.885 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_46">
+      <pose>107.739 10.527 1.500 0 0 2.2252</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>12.542 9.770 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>12.542 9.770 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>12.793 9.965 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_47">
+      <pose>109.395 32.665 1.500 0 0 -2.3550</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>16.039 9.893 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>16.039 9.893 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>16.360 10.091 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_48">
+      <pose>107.717 57.962 1.500 0 0 -0.7063</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>13.247 12.645 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>13.247 12.645 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>13.512 12.898 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_49">
+      <pose>-21.344 133.342 1.500 0 0 1.6369</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>10.042 12.988 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>10.042 12.988 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>10.243 13.248 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_50">
+      <pose>-46.104 133.137 1.500 0 0 1.5983</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>10.235 11.337 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>10.235 11.337 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>10.440 11.563 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_51">
+      <pose>-120.064 8.814 1.500 0 0 -2.6486</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.448 15.190 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.448 15.190 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.817 15.494 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_52">
+      <pose>-97.258 17.284 1.500 0 0 -2.6486</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.447 15.190 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.447 15.190 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.816 15.494 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_53">
+      <pose>-73.409 22.697 1.500 0 0 -2.9836</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.422 15.178 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.422 15.178 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.790 15.481 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_54">
+      <pose>-73.732 -4.424 1.500 0 0 1.6319</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.321 15.253 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.321 15.253 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.688 15.558 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_55">
+      <pose>-72.045 -29.599 1.500 0 0 -1.5098</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.321 15.253 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.321 15.253 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.687 15.558 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_56">
+      <pose>-75.847 -56.374 1.500 0 0 1.6319</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.310 15.253 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.310 15.253 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.676 15.558 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_57">
+      <pose>-97.494 -33.723 1.500 0 0 2.0497</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.401 15.244 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.401 15.244 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.55 0.57 0.6 1</ambient>
+          <diffuse>0.55 0.57 0.6 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.769 15.549 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_58">
+      <pose>-110.524 -10.180 1.500 0 0 2.0500</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>18.391 15.235 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>18.391 15.235 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>18.758 15.540 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_59">
+      <pose>-144.622 -39.728 1.500 0 0 2.1253</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.175 9.392 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.175 9.392 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.478 9.580 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_60">
+      <pose>-119.229 -80.056 1.500 0 0 1.7950</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.120 9.393 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.120 9.393 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.48 0.52 0.58 1</ambient>
+          <diffuse>0.48 0.52 0.58 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.423 9.581 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_61">
+      <pose>-105.995 -97.701 1.500 0 0 1.7250</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>15.123 9.406 3.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>15.123 9.406 3.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.65 0.62 0.55 1</ambient>
+          <diffuse>0.65 0.62 0.55 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 1.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>15.425 9.594 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+
+    <link name="building_62">
+      <pose>86.600 136.739 7.500 0 0 -2.8255</pose>
+
+      <collision name="collision">
+        <geometry>
+          <box>
+            <size>60.154 51.428 15.000</size>
+          </box>
+        </geometry>
+      </collision>
+
+      <visual name="body">
+        <geometry>
+          <box>
+            <size>60.154 51.428 15.000</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.7 0.68 0.62 1</ambient>
+          <diffuse>0.7 0.68 0.62 1</diffuse>
+        </material>
+    
+      </visual>
+
+      <visual name="roof">
+        <pose>0 0 7.580 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>61.357 52.456 0.15</size>
+          </box>
+        </geometry>
+        
+        <material>
+          <ambient>0.75 0.12 0.08 1</ambient>
+          <diffuse>0.75 0.12 0.08 1</diffuse>
+        </material>
+    
+      </visual>
+    </link>
+    
+  </model>
+</sdf>
