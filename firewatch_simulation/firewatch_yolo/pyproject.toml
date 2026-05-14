@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firewatch-yolo"
+version = "0.1.0"
+description = "Cross-platform live fire and smoke detection YOLO GUI"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "ultralytics>=8.3.0",
+  "huggingface-hub>=0.23.0",
+  "opencv-python>=4.9.0",
+  "PySide6>=6.7.0",
+  "numpy>=1.26.0",
+  "pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+firewatch-yolo = "firewatch_yolo.app:main"
+firewatch-yolo-infer = "firewatch_yolo.infer:main"
+firewatch-yolo-download = "firewatch_yolo.download_model:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

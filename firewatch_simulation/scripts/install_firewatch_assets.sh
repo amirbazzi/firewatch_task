@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SIM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PX4_ROOT="${1:-${PX4_ROOT:-$HOME/PX4-Autopilot}}"
+ROS_WS="${2:-${ROS_WS:-$HOME/ws_px4_ros2}}"
+FIREWATCH_VENV="${FIREWATCH_VENV:-$ROS_WS/.venv-firewatch}"
+
+if [ ! -d "$PX4_ROOT" ]; then
+  echo "PX4 root not found: $PX4_ROOT" >&2
+  exit 1
+fi
+
+mkdir -p "$PX4_ROOT/Tools/simulation/gz/models"
+mkdir -p "$PX4_ROOT/Tools/simulation/gz/worlds"
+mkdir -p "$PX4_ROOT/ROMFS/px4fmu_common/init.d-posix/airframes"
+mkdir -p "$ROS_WS/src"
+
+rsync -a "$SIM_ROOT/px4_gz/models/firewatch_fire" \
+  "$PX4_ROOT/Tools/simulation/gz/models/"
+cp "$SIM_ROOT/px4_gz/worlds/firewatch.sdf" \
+  "$PX4_ROOT/Tools/simulation/gz/worlds/firewatch.sdf"
+cp "$SIM_ROOT/px4_airframes/4019_gz_x500_gimbal" \
+  "$PX4_ROOT/ROMFS/px4fmu_common/init.d-posix/airframes/4019_gz_x500_gimbal"
+
+rsync -a "$SIM_ROOT/ros2_packages/px4_spiral_mission/" \
+  "$ROS_WS/src/px4_spiral_mission/"
+
+python3 -m venv "$FIREWATCH_VENV"
+"$FIREWATCH_VENV/bin/python" -m pip install --upgrade pip
+"$FIREWATCH_VENV/bin/python" -m pip install \
+  -r "$SIM_ROOT/requirements-firewatch.txt" \
+  -e "$SIM_ROOT/firewatch_yolo"
+
+if [ -f /opt/ros/humble/setup.bash ]; then
+  # shellcheck disable=SC1091
+  source /opt/ros/humble/setup.bash
+fi
+
+cd "$ROS_WS"
+colcon build --packages-select px4_spiral_mission --symlink-install
+
+echo "Installed FireWatch assets."
+echo "PX4 root: $PX4_ROOT"
+echo "ROS 2 workspace: $ROS_WS"
+echo "Detector venv: $FIREWATCH_VENV"
