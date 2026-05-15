@@ -18,6 +18,8 @@ mkdir -p "$ROS_WS/src"
 
 rsync -a "$SIM_ROOT/px4_gz/models/firewatch_fire" \
   "$PX4_ROOT/Tools/simulation/gz/models/"
+rsync -a "$SIM_ROOT/px4_gz/models/x500_gimbal" \
+  "$PX4_ROOT/Tools/simulation/gz/models/"
 cp "$SIM_ROOT/px4_gz/worlds/firewatch.sdf" \
   "$PX4_ROOT/Tools/simulation/gz/worlds/firewatch.sdf"
 cp "$SIM_ROOT/px4_airframes/4019_gz_x500_gimbal" \
@@ -26,7 +28,7 @@ cp "$SIM_ROOT/px4_airframes/4019_gz_x500_gimbal" \
 rsync -a "$SIM_ROOT/ros2_packages/px4_spiral_mission/" \
   "$ROS_WS/src/px4_spiral_mission/"
 
-python3 -m venv "$FIREWATCH_VENV"
+python3 -m venv --system-site-packages "$FIREWATCH_VENV"
 "$FIREWATCH_VENV/bin/python" -m pip install --upgrade pip
 "$FIREWATCH_VENV/bin/python" -m pip install \
   -r "$SIM_ROOT/requirements-firewatch.txt" \
@@ -34,7 +36,9 @@ python3 -m venv "$FIREWATCH_VENV"
 
 if [ -f /opt/ros/humble/setup.bash ]; then
   # shellcheck disable=SC1091
+  set +u
   source /opt/ros/humble/setup.bash
+  set -u
 fi
 
 cd "$ROS_WS"
