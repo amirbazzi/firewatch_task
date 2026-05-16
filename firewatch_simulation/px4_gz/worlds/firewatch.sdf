@@ -87,78 +87,156 @@
       <pose>18 0 0 0 0 0</pose>
     </include>
 
-    <model name="firewatch_wall_1">
+    <model name="firewatch_wall_1_lower">
       <static>true</static>
-      <pose>5.4 1.0 3.0 0 0 0</pose>
+      <pose>5.4 -21.875 3.0 0 0 0</pose>
       <link name="link">
         <collision name="collision">
           <geometry>
             <box>
-              <size>0.38 5.4 6.0</size>
+              <size>0.50 26.25 6.0</size>
             </box>
           </geometry>
         </collision>
         <visual name="visual">
           <geometry>
             <box>
-              <size>0.38 5.4 6.0</size>
+              <size>0.50 26.25 6.0</size>
             </box>
           </geometry>
           <material>
-            <ambient>0.34 0.35 0.34 1</ambient>
-            <diffuse>0.46 0.47 0.45 1</diffuse>
+            <ambient>0.42 0.08 0.05 1</ambient>
+            <diffuse>0.85 0.16 0.08 1</diffuse>
             <specular>0.08 0.08 0.08 1</specular>
           </material>
         </visual>
       </link>
     </model>
 
-    <model name="firewatch_wall_2">
+    <model name="firewatch_wall_1_upper">
       <static>true</static>
-      <pose>10.4 -1.0 3.0 0 0 0</pose>
+      <pose>5.4 15.875 3.0 0 0 0</pose>
       <link name="link">
         <collision name="collision">
           <geometry>
             <box>
-              <size>0.38 5.6 6.0</size>
+              <size>0.50 38.25 6.0</size>
             </box>
           </geometry>
         </collision>
         <visual name="visual">
           <geometry>
             <box>
-              <size>0.38 5.6 6.0</size>
+              <size>0.50 38.25 6.0</size>
             </box>
           </geometry>
           <material>
-            <ambient>0.32 0.33 0.32 1</ambient>
-            <diffuse>0.43 0.44 0.42 1</diffuse>
+            <ambient>0.42 0.08 0.05 1</ambient>
+            <diffuse>0.85 0.16 0.08 1</diffuse>
             <specular>0.08 0.08 0.08 1</specular>
           </material>
         </visual>
       </link>
     </model>
 
-    <model name="firewatch_wall_3">
+    <model name="firewatch_wall_2_lower">
       <static>true</static>
-      <pose>14.3 0.7 3.0 0 0 0</pose>
+      <pose>10.4 -15.875 3.0 0 0 0</pose>
       <link name="link">
         <collision name="collision">
           <geometry>
             <box>
-              <size>0.38 5.0 6.0</size>
+              <size>0.50 38.25 6.0</size>
             </box>
           </geometry>
         </collision>
         <visual name="visual">
           <geometry>
             <box>
-              <size>0.38 5.0 6.0</size>
+              <size>0.50 38.25 6.0</size>
             </box>
           </geometry>
           <material>
-            <ambient>0.35 0.36 0.35 1</ambient>
-            <diffuse>0.47 0.48 0.46 1</diffuse>
+            <ambient>0.04 0.12 0.38 1</ambient>
+            <diffuse>0.08 0.28 0.85 1</diffuse>
+            <specular>0.08 0.08 0.08 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="firewatch_wall_2_upper">
+      <static>true</static>
+      <pose>10.4 21.875 3.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.50 26.25 6.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.50 26.25 6.0</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.04 0.12 0.38 1</ambient>
+            <diffuse>0.08 0.28 0.85 1</diffuse>
+            <specular>0.08 0.08 0.08 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="firewatch_wall_3_lower">
+      <static>true</static>
+      <pose>14.3 -19.875 3.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.50 30.25 6.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.50 30.25 6.0</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.32 0.10 1</ambient>
+            <diffuse>0.28 0.72 0.22 1</diffuse>
+            <specular>0.08 0.08 0.08 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="firewatch_wall_3_upper">
+      <static>true</static>
+      <pose>14.3 17.875 3.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.50 34.25 6.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.50 34.25 6.0</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.32 0.10 1</ambient>
+            <diffuse>0.28 0.72 0.22 1</diffuse>
             <specular>0.08 0.08 0.08 1</specular>
           </material>
         </visual>

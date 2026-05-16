@@ -71,13 +71,43 @@ Expected success logs include:
 
 ```text
 Smoke cue locked; moving on the smoke bearing while avoiding obstacles.
-Obstacle avoidance: context=smoke approach
+Smoke corridor target: index=1/4
+Target detected; stopping search yaw for visual lock.
 Stable visual hover verified
 Payload release gate satisfied by visual hover
 Extinguisher powder payload contacted fire body
 Suppression verified: powder payload contacted the fire body.
 Mission complete: suppression successful
 ```
+
+The mission keeps normal stdout concise. To print per-second navigation, lidar, smoke, and bearing debug traces:
+
+```bash
+./scripts/run_fire_search_mission.sh --ros-args -p verbose_navigation_logs:=true
+```
+
+## Record a Video
+
+Gazebo can record replayable simulation state logs, but it does not directly export an MP4. For a normal video, record the Gazebo GUI window while the mission runs.
+
+Recommended GUI workflow:
+
+1. Start PX4 without `HEADLESS=1`:
+
+   ```bash
+   cd firewatch_simulation
+   ./scripts/run_px4_firewatch.sh
+   ```
+
+2. Start a screen recorder, then run the mission:
+
+   ```bash
+   ./scripts/run_fire_search_mission.sh
+   ```
+
+On Ubuntu GNOME, the built-in recorder is the quickest option: press `Ctrl+Alt+Shift+R` to start and stop recording. The video is saved under `~/Videos/Screencasts` on most Ubuntu installs.
+
+If you want a replayable Gazebo state log instead of a video, run Gazebo with `gz sim --record-path /path/to/logdir`, then play it back later with `gz sim --playback /path/to/logdir`. PX4's `make px4_sitl ...` wrapper does not expose that option directly, so screen recording is the simpler path for this mission.
 
 ## Notes
 
