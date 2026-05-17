@@ -1,0 +1,16 @@
+topics:
+  camera_image: /firewatch/camera/image_raw
+  lidar_scan: /firewatch/lidar/scan
+  detections: /firewatch/perception/detections
+  smoke_bearing: /firewatch/target/smoke_bearing
+  fire_lock: /firewatch/target/fire_lock
+  overhead_alignment: /firewatch/target/overhead_alignment
+  desired_bearing: /firewatch/nav/desired_bearing
+  nav_setpoint: /firewatch/nav/setpoint
+  nav_velocity: /firewatch/nav/velocity
+  avoidance_status: /firewatch/nav/avoidance_status
+  vehicle_state: /firewatch/vehicle/state
+  arm: /firewatch/vehicle/arm
+  land: /firewatch/vehicle/land
+  payload_release: /firewatch/payload/release_request
+  payload_status: /firewatch/payload/status

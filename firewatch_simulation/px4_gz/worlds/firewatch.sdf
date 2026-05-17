@@ -12,7 +12,7 @@
     <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
     <plugin filename="gz-sim-magnetometer-system" name="gz::sim::systems::Magnetometer"/>
     <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
-      <render_engine>ogre2</render_engine>
+      <render_engine>ogre</render_engine>
     </plugin>
     <plugin filename="gz-sim-particle-emitter-system" name="gz::sim::systems::ParticleEmitter"/>
 
@@ -28,7 +28,7 @@
       <grid>false</grid>
       <ambient>0.30 0.30 0.30 1</ambient>
       <background>0.62 0.66 0.68 1</background>
-      <shadows>true</shadows>
+      <shadows>false</shadows>
     </scene>
 
     <model name="ground_plane">
@@ -245,7 +245,7 @@
 
     <light name="sunUTC" type="directional">
       <pose>0 0 500 0 0 0</pose>
-      <cast_shadows>true</cast_shadows>
+      <cast_shadows>false</cast_shadows>
       <intensity>0.85</intensity>
       <direction>0.001 0.625 -0.78</direction>
       <diffuse>0.83 0.83 0.80 1</diffuse>

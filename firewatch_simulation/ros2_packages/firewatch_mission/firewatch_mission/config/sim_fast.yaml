@@ -1,0 +1,9 @@
+firewatch_detector:
+  ros__parameters:
+    image_size: 320
+    max_fps: 2.0
+    device: cpu
+
+firewatch_obstacle_avoidance:
+  ros__parameters:
+    command_hz: 6.0

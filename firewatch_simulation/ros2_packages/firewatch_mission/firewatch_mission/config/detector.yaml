@@ -1,0 +1,10 @@
+firewatch_detector:
+  ros__parameters:
+    image_size: 416
+    max_fps: 3.0
+    confidence_smoke: 0.15
+    confidence_fire: 0.25
+    iou: 0.45
+    device: cpu
+    model_id: LK-ROBOTICS/nxp-sf-yolo11n-balanced
+    model_path: ""

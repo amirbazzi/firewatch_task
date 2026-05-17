@@ -1,0 +1,54 @@
+firewatch_mission_manager:
+  ros__parameters:
+    search_altitude_m: 6.75
+    smoke_follow_speed_m_s: 0.9
+    visual_servo_speed_scale: 1.0
+    search_yaw_rate_rad_s: 0.35
+    airborne_altitude_fraction: 0.85
+    smoke_memory_s: 22.0
+    smoke_bearing_update_alpha: 0.12
+    smoke_bearing_update_gate_deg: 18.0
+    smoke_confirm_count: 2
+    smoke_confirm_window_s: 12.0
+    fire_confirm_count: 2
+    fire_confirm_window_s: 3.0
+    fire_center_error_threshold: 0.22
+    hover_hold_s: 1.2
+    payload_release_timeout_s: 8.0
+    complete_land_timeout_s: 8.0
+
+firewatch_obstacle_avoidance:
+  ros__parameters:
+    clear_distance_m: 5.4
+    release_distance_m: 6.2
+    direct_path_clearance_m: 3.6
+    min_safe_clearance_m: 2.4
+    command_hz: 8.0
+    default_altitude_m: 6.75
+    lidar_positive_angle_is_left: true
+
+firewatch_target_tracker:
+  ros__parameters:
+    camera_hfov_deg: 90.0
+    smoke_filter_alpha: 0.25
+    smoke_gate_deg: 35.0
+    smoke_stability_window_s: 2.0
+    smoke_stability_min_samples: 3
+    smoke_stability_max_spread_deg: 22.0
+    smoke_edge_reject_fraction: 0.08
+    smoke_min_bottom_fraction: 0.05
+    smoke_min_area_fraction: 0.002
+    max_detection_age_s: 1.5
+    overhead_error_threshold: 0.18
+    overhead_hold_s: 1.2
+
+firewatch_suppression:
+  ros__parameters:
+    world_name: firewatch
+    fire_model_name: firewatch_fire
+    payload_sphere_radius_m: 3.5
+    payload_sphere_mass_kg: 0.6
+    payload_drop_offset_m: 0.65
+    payload_powder_burst_length_m: 5.0
+    payload_powder_burst_lateral_spread_m: 0.75
+    verify_timeout_s: 8.0

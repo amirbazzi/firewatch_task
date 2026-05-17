@@ -1,0 +1,1 @@
+"""Simulation-only adapters."""

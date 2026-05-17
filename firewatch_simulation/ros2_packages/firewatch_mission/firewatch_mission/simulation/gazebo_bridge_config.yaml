@@ -1,0 +1,13 @@
+- ros_topic_name: "/firewatch/camera/image_raw"
+  gz_topic_name: "/world/firewatch/model/x500_gimbal_0/link/camera_link/sensor/camera/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: "GZ_TO_ROS"
+  lazy: true
+
+- ros_topic_name: "/firewatch/lidar/scan"
+  gz_topic_name: "/world/firewatch/model/x500_gimbal_0/link/lidar_link/sensor/lidar_2d_v2/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
+  direction: "GZ_TO_ROS"
+  lazy: true

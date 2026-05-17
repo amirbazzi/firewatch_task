@@ -15,6 +15,7 @@ mkdir -p "$PX4_ROOT/Tools/simulation/gz/models"
 mkdir -p "$PX4_ROOT/Tools/simulation/gz/worlds"
 mkdir -p "$PX4_ROOT/ROMFS/px4fmu_common/init.d-posix/airframes"
 mkdir -p "$ROS_WS/src"
+mkdir -p "$ROS_WS/src/third_party_ros_gz"
 
 rsync -a "$SIM_ROOT/px4_gz/models/firewatch_fire" \
   "$PX4_ROOT/Tools/simulation/gz/models/"
@@ -27,6 +28,22 @@ cp "$SIM_ROOT/px4_airframes/4019_gz_x500_gimbal" \
 
 rsync -a "$SIM_ROOT/ros2_packages/px4_spiral_mission/" \
   "$ROS_WS/src/px4_spiral_mission/"
+rsync -a "$SIM_ROOT/ros2_packages/firewatch_mission/" \
+  "$ROS_WS/src/firewatch_mission/"
+
+if ! ldconfig -p | grep -q 'libgz-transport13'; then
+  echo "Gazebo Harmonic transport library was not found. Install Gazebo Harmonic before building the FireWatch bridge." >&2
+  exit 1
+fi
+
+if [ ! -d "$ROS_WS/src/third_party_ros_gz/ros_gz_bridge" ]; then
+  tmp_ros_gz="$(mktemp -d)"
+  git clone --depth 1 --branch arjo/throwaway/unholy-humble-harmonic-pairing \
+    https://github.com/gazebosim/ros_gz.git "$tmp_ros_gz/ros_gz"
+  rsync -a "$tmp_ros_gz/ros_gz/ros_gz_bridge/" \
+    "$ROS_WS/src/third_party_ros_gz/ros_gz_bridge/"
+  rm -rf "$tmp_ros_gz"
+fi
 
 python3 -m venv --system-site-packages "$FIREWATCH_VENV"
 "$FIREWATCH_VENV/bin/python" -m pip install --upgrade pip
@@ -42,7 +59,10 @@ if [ -f /opt/ros/humble/setup.bash ]; then
 fi
 
 cd "$ROS_WS"
-colcon build --packages-select px4_spiral_mission --symlink-install
+GZ_VERSION="${GZ_VERSION:-harmonic}" colcon build \
+  --packages-select ros_gz_bridge px4_spiral_mission firewatch_mission \
+  --symlink-install \
+  --cmake-args -DBUILD_TESTING=OFF
 
 echo "Installed FireWatch assets."
 echo "PX4 root: $PX4_ROOT"

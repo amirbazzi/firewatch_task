@@ -13,6 +13,7 @@ import shlex
 import threading
 import subprocess
 from time import perf_counter
+from typing import Callable
 import sys
 
 import cv2
@@ -39,6 +40,10 @@ from px4_msgs.msg import VehicleCommand
 from px4_msgs.msg import VehicleLandDetected
 from px4_msgs.msg import VehicleLocalPosition
 from px4_msgs.msg import VehicleStatus
+from px4_spiral_mission.reactive_navigation import LidarNavigatorConfig
+from px4_spiral_mission.reactive_navigation import LidarReactiveNavigator
+from px4_spiral_mission.reactive_navigation import LidarScan2D
+from px4_spiral_mission.reactive_navigation import SmokeBearingTracker
 
 DEFAULT_MODEL_ID = "LK-ROBOTICS/nxp-sf-yolo11n-balanced"
 DEFAULT_IOU = 0.45
@@ -890,7 +895,7 @@ class FireSearchMission(Node):
 
         self.declare_parameter("fire_x", 18.0)
         self.declare_parameter("fire_y", 0.0)
-        self.declare_parameter("search_altitude_m", 4.5)
+        self.declare_parameter("search_altitude_m", 5.2)
         self.declare_parameter("hover_altitude_m", 5.0)
         self.declare_parameter("approach_speed_m_s", 2.0)
         self.declare_parameter("arrival_radius_m", 1.5)
@@ -907,6 +912,7 @@ class FireSearchMission(Node):
         self.declare_parameter("target_switch_hold_s", 1.2)
         self.declare_parameter("terminal_center_tolerance_fraction", 0.10)
         self.declare_parameter("camera_yaw_offset_rad", 0.0)
+        self.declare_parameter("smoke_bearing_camera_yaw_offset_rad", 0.0)
         self.declare_parameter("camera_pitch_down_rad", 0.0)
         self.declare_parameter("min_ground_depression_deg", 4.0)
         self.declare_parameter("max_ground_target_range_m", 45.0)
@@ -961,52 +967,67 @@ class FireSearchMission(Node):
         self.declare_parameter("fire_stale_search_s", 12.0)
         self.declare_parameter("smoke_peek_s", 1.5)
         self.declare_parameter("smoke_lock_timeout_s", 8.0)
+        self.declare_parameter("smoke_lock_center_tolerance_fraction", 0.30)
+        self.declare_parameter("smoke_lock_center_hold_s", 0.6)
+        self.declare_parameter("smoke_approach_settle_s", 2.0)
         self.declare_parameter("smoke_reacquire_cooldown_s", 120.0)
-        self.declare_parameter("smoke_approach_speed_m_s", 3.0)
+        self.declare_parameter("smoke_approach_speed_m_s", 0.30)
         self.declare_parameter("smoke_coast_timeout_s", 90.0)
         self.declare_parameter("smoke_far_search_pitch_deg", -6.0)
         self.declare_parameter("require_smoke_cue_before_fire_approach", True)
         self.declare_parameter("min_smoke_progress_before_fire_lock_m", 14.0)
-        self.declare_parameter("smoke_to_local_search_progress_m", 38.0)
-        self.declare_parameter("enable_smoke_corridor_planner", True)
-        self.declare_parameter(
-            "smoke_corridor_waypoints",
-            "-6.0,5.4;6.0,10.4;-2.0,14.3;0.0,17.0",
-        )
-        self.declare_parameter("smoke_corridor_acceptance_m", 1.2)
-        self.declare_parameter("smoke_corridor_max_step_m", 4.0)
-        self.declare_parameter("smoke_corridor_entry_margin_m", 1.8)
-        self.declare_parameter("smoke_corridor_crossing_margin_m", 1.8)
+        self.declare_parameter("smoke_to_local_search_progress_m", 24.0)
         self.declare_parameter("local_fire_search_duration_s", 35.0)
         self.declare_parameter("local_fire_search_yaw_rate_deg_s", 24.0)
-        self.declare_parameter("movement_stall_timeout_s", 45.0)
+        self.declare_parameter("movement_stall_timeout_s", 75.0)
         self.declare_parameter("movement_stall_radius_m", 0.5)
         self.declare_parameter("max_local_position_speed_m_s", 8.0)
         self.declare_parameter("offboard_ready_timeout_s", 120.0)
-        self.declare_parameter("search_altitude_tolerance_m", 0.20)
-        self.declare_parameter("search_altitude_stable_s", 2.0)
-        self.declare_parameter("max_horizontal_setpoint_step_m", 0.55)
+        self.declare_parameter("search_altitude_tolerance_m", 1.20)
+        self.declare_parameter("search_min_safe_altitude_m", 3.2)
+        self.declare_parameter("search_altitude_stable_s", 0.5)
+        self.declare_parameter("search_vertical_speed_tolerance_m_s", 2.00)
+        self.declare_parameter("search_horizontal_reset_stable_s", 4.0)
+        self.declare_parameter("search_heading_reset_stable_s", 4.0)
+        self.declare_parameter("search_z_reset_stable_s", 4.0)
+        self.declare_parameter("max_horizontal_setpoint_step_m", 0.70)
         self.declare_parameter("lidar_topic", "auto")
-        self.declare_parameter("lidar_scan_max_age_s", 0.6)
-        self.declare_parameter("obstacle_front_width_deg", 70.0)
+        self.declare_parameter("lidar_scan_max_age_s", 1.2)
+        self.declare_parameter("obstacle_front_width_deg", 36.0)
         self.declare_parameter("obstacle_side_width_deg", 48.0)
         self.declare_parameter("obstacle_trigger_distance_m", 5.5)
-        self.declare_parameter("obstacle_clear_distance_m", 5.5)
+        self.declare_parameter("obstacle_clear_distance_m", 5.4)
         self.declare_parameter("obstacle_sector_width_deg", 18.0)
         self.declare_parameter("obstacle_sector_step_deg", 10.0)
-        self.declare_parameter("obstacle_free_distance_m", 7.0)
-        self.declare_parameter("obstacle_max_bearing_step_deg", 75.0)
-        self.declare_parameter("obstacle_min_forward_clearance_m", 2.0)
-        self.declare_parameter("obstacle_direct_forward_step_m", 2.2)
-        self.declare_parameter("obstacle_wall_follow_step_m", 2.0)
-        self.declare_parameter("obstacle_wall_follow_forward_step_m", 0.25)
+        self.declare_parameter("obstacle_free_distance_m", 6.2)
+        self.declare_parameter("obstacle_max_bearing_step_deg", 85.0)
+        self.declare_parameter("obstacle_min_forward_clearance_m", 3.2)
+        self.declare_parameter("obstacle_direct_forward_step_m", 1.50)
+        self.declare_parameter("obstacle_avoid_step_m", 0.80)
+        self.declare_parameter("smoke_navigation_setpoint_step_m", 1.50)
         self.declare_parameter("obstacle_forward_speed_scale", 0.65)
         self.declare_parameter("obstacle_lateral_speed_m_s", 2.4)
         self.declare_parameter("obstacle_min_side_clearance_m", 1.4)
-        self.declare_parameter("smoke_navigation_min_altitude_m", 2.8)
+        self.declare_parameter("obstacle_min_candidate_clearance_m", 2.4)
+        self.declare_parameter("obstacle_direct_path_width_deg", 16.0)
+        self.declare_parameter("obstacle_direct_path_clearance_m", 3.6)
+        self.declare_parameter("obstacle_goal_alignment_weight", 8.0)
+        self.declare_parameter("obstacle_forward_progress_weight", 5.0)
+        self.declare_parameter("obstacle_heading_smooth_weight", 0.25)
+        self.declare_parameter("obstacle_clearance_deficit_weight", 4.0)
+        self.declare_parameter("obstacle_follow_side_weight", 1.0)
+        self.declare_parameter("obstacle_min_goal_progress_cos", 0.35)
+        self.declare_parameter("smoke_navigation_min_altitude_m", 3.8)
+        self.declare_parameter("smoke_navigation_resume_altitude_m", 4.2)
         self.declare_parameter("smoke_altitude_recovery_timeout_s", 4.0)
+        self.declare_parameter("smoke_stall_watchdog_timeout_s", 75.0)
+        self.declare_parameter("smoke_stall_watchdog_radius_m", 1.0)
         self.declare_parameter("fire_handoff_clearance_m", 4.0)
-        self.declare_parameter("fire_handoff_center_tolerance_fraction", 0.45)
+        self.declare_parameter("fire_handoff_center_tolerance_fraction", 0.50)
+        self.declare_parameter("fire_handoff_close_clearance_m", 0.6)
+        self.declare_parameter("fire_handoff_close_range_m", 2.4)
+        self.declare_parameter("fire_handoff_close_bottom_fraction", 0.50)
+        self.declare_parameter("fire_handoff_close_height_fraction", 0.12)
         self.declare_parameter("target_stability_radius_m", 0.6)
         self.declare_parameter("target_stability_time_s", 2.0)
         self.declare_parameter("enable_tracker", False)
@@ -1077,6 +1098,9 @@ class FireSearchMission(Node):
             "terminal_center_tolerance_fraction"
         )
         self.camera_yaw_offset_rad = self._param_float("camera_yaw_offset_rad")
+        self.smoke_bearing_camera_yaw_offset_rad = self._param_float(
+            "smoke_bearing_camera_yaw_offset_rad"
+        )
         self.camera_pitch_down_rad = self._param_float("camera_pitch_down_rad")
         self.min_ground_depression_rad = math.radians(
             self._param_float("min_ground_depression_deg")
@@ -1196,6 +1220,11 @@ class FireSearchMission(Node):
         self.fire_stale_search_s = self._param_float("fire_stale_search_s")
         self.smoke_peek_s = self._param_float("smoke_peek_s")
         self.smoke_lock_timeout_s = self._param_float("smoke_lock_timeout_s")
+        self.smoke_lock_center_tolerance_fraction = self._param_float(
+            "smoke_lock_center_tolerance_fraction"
+        )
+        self.smoke_lock_center_hold_s = self._param_float("smoke_lock_center_hold_s")
+        self.smoke_approach_settle_s = self._param_float("smoke_approach_settle_s")
         self.smoke_reacquire_cooldown_s = self._param_float("smoke_reacquire_cooldown_s")
         self.smoke_approach_speed_m_s = self._param_float("smoke_approach_speed_m_s")
         self.smoke_coast_timeout_s = self._param_float("smoke_coast_timeout_s")
@@ -1211,24 +1240,6 @@ class FireSearchMission(Node):
         self.smoke_to_local_search_progress_m = self._param_float(
             "smoke_to_local_search_progress_m"
         )
-        self.enable_smoke_corridor_planner = self._param_bool(
-            "enable_smoke_corridor_planner"
-        )
-        self.smoke_corridor_waypoints = self._parse_local_waypoints(
-            self.get_parameter("smoke_corridor_waypoints")
-            .get_parameter_value()
-            .string_value
-        )
-        self.smoke_corridor_acceptance_m = self._param_float("smoke_corridor_acceptance_m")
-        self.smoke_corridor_max_step_m = self._param_float("smoke_corridor_max_step_m")
-        self.smoke_corridor_entry_margin_m = max(
-            0.0,
-            self._param_float("smoke_corridor_entry_margin_m"),
-        )
-        self.smoke_corridor_crossing_margin_m = max(
-            0.0,
-            self._param_float("smoke_corridor_crossing_margin_m"),
-        )
         self.local_fire_search_duration_s = self._param_float("local_fire_search_duration_s")
         self.local_fire_search_yaw_rate_rad_s = math.radians(
             self._param_float("local_fire_search_yaw_rate_deg_s")
@@ -1241,9 +1252,23 @@ class FireSearchMission(Node):
             0.05,
             self._param_float("search_altitude_tolerance_m"),
         )
+        self.search_min_safe_altitude_m = max(
+            0.5,
+            self._param_float("search_min_safe_altitude_m"),
+        )
         self.search_altitude_stable_s = self._param_float("search_altitude_stable_s")
+        self.search_vertical_speed_tolerance_m_s = self._param_float(
+            "search_vertical_speed_tolerance_m_s"
+        )
+        self.search_horizontal_reset_stable_s = self._param_float(
+            "search_horizontal_reset_stable_s"
+        )
+        self.search_heading_reset_stable_s = self._param_float(
+            "search_heading_reset_stable_s"
+        )
+        self.search_z_reset_stable_s = self._param_float("search_z_reset_stable_s")
         self.max_horizontal_setpoint_step_m = max(
-            0.2,
+            0.05,
             self._param_float("max_horizontal_setpoint_step_m"),
         )
         self.lidar_scan_max_age_s = self._param_float("lidar_scan_max_age_s")
@@ -1271,11 +1296,9 @@ class FireSearchMission(Node):
         self.obstacle_direct_forward_step_m = self._param_float(
             "obstacle_direct_forward_step_m"
         )
-        self.obstacle_wall_follow_step_m = self._param_float(
-            "obstacle_wall_follow_step_m"
-        )
-        self.obstacle_wall_follow_forward_step_m = self._param_float(
-            "obstacle_wall_follow_forward_step_m"
+        self.obstacle_avoid_step_m = self._param_float("obstacle_avoid_step_m")
+        self.smoke_navigation_setpoint_step_m = self._param_float(
+            "smoke_navigation_setpoint_step_m"
         )
         self.obstacle_forward_speed_scale = self._clamp(
             self._param_float("obstacle_forward_speed_scale"),
@@ -1286,17 +1309,65 @@ class FireSearchMission(Node):
         self.obstacle_min_side_clearance_m = self._param_float(
             "obstacle_min_side_clearance_m"
         )
+        self.obstacle_min_candidate_clearance_m = self._param_float(
+            "obstacle_min_candidate_clearance_m"
+        )
+        self.obstacle_direct_path_width_rad = math.radians(
+            self._param_float("obstacle_direct_path_width_deg")
+        )
+        self.obstacle_direct_path_clearance_m = self._param_float(
+            "obstacle_direct_path_clearance_m"
+        )
+        self.obstacle_goal_alignment_weight = self._param_float(
+            "obstacle_goal_alignment_weight"
+        )
+        self.obstacle_forward_progress_weight = self._param_float(
+            "obstacle_forward_progress_weight"
+        )
+        self.obstacle_heading_smooth_weight = self._param_float(
+            "obstacle_heading_smooth_weight"
+        )
+        self.obstacle_clearance_deficit_weight = self._param_float(
+            "obstacle_clearance_deficit_weight"
+        )
+        self.obstacle_follow_side_weight = self._param_float(
+            "obstacle_follow_side_weight"
+        )
+        self.obstacle_min_goal_progress_cos = self._param_float(
+            "obstacle_min_goal_progress_cos"
+        )
         self.smoke_navigation_min_altitude_m = self._param_float(
             "smoke_navigation_min_altitude_m"
         )
+        self.smoke_navigation_resume_altitude_m = self._param_float(
+            "smoke_navigation_resume_altitude_m"
+        )
         self.smoke_altitude_recovery_timeout_s = self._param_float(
             "smoke_altitude_recovery_timeout_s"
+        )
+        self.smoke_stall_watchdog_timeout_s = self._param_float(
+            "smoke_stall_watchdog_timeout_s"
+        )
+        self.smoke_stall_watchdog_radius_m = self._param_float(
+            "smoke_stall_watchdog_radius_m"
         )
         self.fire_handoff_clearance_m = self._param_float("fire_handoff_clearance_m")
         self.fire_handoff_center_tolerance_fraction = self._clamp(
             self._param_float("fire_handoff_center_tolerance_fraction"),
             0.0,
             0.5,
+        )
+        self.fire_handoff_close_clearance_m = self._param_float(
+            "fire_handoff_close_clearance_m"
+        )
+        self.fire_handoff_close_range_m = self._param_float(
+            "fire_handoff_close_range_m"
+        )
+        self.fire_handoff_close_bottom_fraction = self._param_float(
+            "fire_handoff_close_bottom_fraction"
+        )
+        self.fire_handoff_close_height_fraction = self._param_float(
+            "fire_handoff_close_height_fraction"
         )
         self.target_stability_radius_m = self._param_float("target_stability_radius_m")
         self.target_stability_time_s = self._param_float("target_stability_time_s")
@@ -1378,6 +1449,23 @@ class FireSearchMission(Node):
         )
         self.shutdown_after_complete = self._param_bool("shutdown_after_complete")
         self.verbose_navigation_logs = self._param_bool("verbose_navigation_logs")
+        self.lidar_navigator = LidarReactiveNavigator(
+            LidarNavigatorConfig(
+                front_width_rad=self.obstacle_front_width_rad,
+                sector_width_rad=self.obstacle_sector_width_rad,
+                sector_step_rad=self.obstacle_sector_step_rad,
+                clear_distance_m=self.obstacle_clear_distance_m,
+                release_distance_m=self.obstacle_free_distance_m,
+                direct_path_width_rad=self.obstacle_direct_path_width_rad,
+                direct_path_clearance_m=self.obstacle_direct_path_clearance_m,
+                max_body_angle_rad=self.obstacle_max_bearing_step_rad,
+                min_safe_clearance_m=self.obstacle_min_candidate_clearance_m,
+            )
+        )
+        self.smoke_bearing_tracker = SmokeBearingTracker(
+            alpha=max(self.visual_bearing_filter_alpha, 0.55),
+            gate_rad=max(self.visual_bearing_gate_rad, math.radians(60.0)),
+        )
         self.detector_busy = False
         self.detector_lock = threading.Lock()
 
@@ -1475,8 +1563,15 @@ class FireSearchMission(Node):
         self.vehicle_status: VehicleStatus | None = None
         self.filtered_position_xy: tuple[float, float] | None = None
         self.filtered_position_z: float | None = None
+        self.filtered_vertical_speed_m_s: float | None = None
         self.filtered_heading: float | None = None
         self.filtered_position_s = -1.0
+        self.last_xy_reset_counter: int | None = None
+        self.last_z_reset_counter: int | None = None
+        self.last_heading_reset_counter: int | None = None
+        self.xy_reset_stable_since_s = -1.0
+        self.z_reset_stable_since_s = -1.0
+        self.heading_reset_stable_since_s = -1.0
         self.last_rejected_position_log_s = -999.0
         self.armed_offboard_ready_s = -1.0
         self.last_setpoint = (0.0, 0.0, -self.search_altitude_m, 0.0)
@@ -1513,23 +1608,25 @@ class FireSearchMission(Node):
         self.last_smoke_approach_log_s = -999.0
         self.ignore_smoke_until_s = -999.0
         self.last_smoke_bearing_seen_s = -999.0
+        self.smoke_lock_centered_since_s = -1.0
         self.smoke_approach_started_s = -999.0
+        self.smoke_stall_watchdog_xy: tuple[float, float] | None = None
+        self.smoke_stall_watchdog_s = -999.0
         self.local_fire_search_until_s = -999.0
         self.local_fire_search_anchor_xy: tuple[float, float] | None = None
         self.last_local_fire_search_log_s = -999.0
-        self.smoke_corridor_index = 0
-        self.smoke_corridor_crossing_active = False
-        self.last_smoke_corridor_log_s = -999.0
-        self.last_smoke_corridor_index_logged = -1
-        self.last_smoke_corridor_phase_logged = ""
         self.last_lidar_missing_warn_s = -999.0
         self.last_obstacle_avoid_log_s = -999.0
         self.last_altitude_guard_log_s = -999.0
         self.last_readiness_log_s = -999.0
         self.search_altitude_ready_since_s = -1.0
         self.unsafe_smoke_altitude_since_s = -1.0
+        self.smoke_altitude_hold_active = False
         self.last_px4_safety_abort_log_s = -999.0
-        self.avoid_side: str | None = None
+        self.obstacle_mode = "goal_seek"
+        self.obstacle_follow_sign = 0
+        self.last_obstacle_selected_angle_body: float | None = None
+        self.last_obstacle_selected_clearance_m = math.inf
         self.gimbal_configured = False
         self.gimbal_pitch_rad = self.gimbal_search_pitch_rad
         self.gimbal_yaw_rad = 0.0
@@ -1563,51 +1660,37 @@ class FireSearchMission(Node):
     def _param_bool(self, name: str) -> bool:
         return bool(self.get_parameter(name).get_parameter_value().bool_value)
 
-    def _parse_local_waypoints(self, value: str) -> list[tuple[float, float]]:
-        waypoints: list[tuple[float, float]] = []
-        for token in value.split(";"):
-            token = token.strip()
-            if not token:
-                continue
-            parts = [part.strip() for part in token.split(",")]
-            if len(parts) != 2:
-                self.get_logger().warning(
-                    f"Ignoring malformed smoke corridor waypoint {token!r}."
-                )
-                continue
-            try:
-                waypoints.append((float(parts[0]), float(parts[1])))
-            except ValueError:
-                self.get_logger().warning(
-                    f"Ignoring nonnumeric smoke corridor waypoint {token!r}."
-                )
-        return waypoints
-
-    def _initial_smoke_corridor_index(self) -> int:
-        if not self.enable_smoke_corridor_planner or not self.smoke_corridor_waypoints:
-            return 0
-        current_x, current_y = self._current_xy()
-        for index, (_, waypoint_y) in enumerate(self.smoke_corridor_waypoints):
-            if current_y < waypoint_y + self.smoke_corridor_acceptance_m:
-                return index
-        return len(self.smoke_corridor_waypoints)
-
-    def _smoke_corridor_active(self) -> bool:
-        return (
-            self.enable_smoke_corridor_planner
-            and bool(self.smoke_corridor_waypoints)
-            and self.smoke_corridor_index < len(self.smoke_corridor_waypoints)
-        )
-
     def _local_position_callback(self, msg: VehicleLocalPosition) -> None:
         self.local_position = msg
         now_s = perf_counter()
+        xy_reset_counter = int(msg.xy_reset_counter)
+        heading_reset_counter = int(msg.heading_reset_counter)
+        xy_frame_reset = False
+        heading_frame_reset = False
+        if self.last_xy_reset_counter is None:
+            self.last_xy_reset_counter = xy_reset_counter
+            self.xy_reset_stable_since_s = now_s
+        elif self.last_xy_reset_counter != xy_reset_counter:
+            self.last_xy_reset_counter = xy_reset_counter
+            self.xy_reset_stable_since_s = now_s
+            xy_frame_reset = True
+        if self.last_heading_reset_counter is None:
+            self.last_heading_reset_counter = heading_reset_counter
+            self.heading_reset_stable_since_s = now_s
+        elif self.last_heading_reset_counter != heading_reset_counter:
+            self.last_heading_reset_counter = heading_reset_counter
+            self.heading_reset_stable_since_s = now_s
+            heading_frame_reset = True
         if msg.xy_valid:
             x = float(msg.x)
             y = float(msg.y)
             if math.isfinite(x) and math.isfinite(y):
                 accept_xy = True
-                if self.filtered_position_xy is not None and self.filtered_position_s > 0.0:
+                if (
+                    self.filtered_position_xy is not None
+                    and self.filtered_position_s > 0.0
+                    and not xy_frame_reset
+                ):
                     dt = max(now_s - self.filtered_position_s, self.timer_period_s)
                     previous_x, previous_y = self.filtered_position_xy
                     jump_m = math.hypot(x - previous_x, y - previous_y)
@@ -1620,9 +1703,18 @@ class FireSearchMission(Node):
                     self.filtered_position_s = now_s
         if msg.z_valid and math.isfinite(float(msg.z)):
             self.filtered_position_z = float(msg.z)
+        vz = float(msg.vz)
+        if math.isfinite(vz):
+            self.filtered_vertical_speed_m_s = vz
+        z_reset_counter = int(msg.z_reset_counter)
+        if self.last_z_reset_counter != z_reset_counter:
+            self.last_z_reset_counter = z_reset_counter
+            self.z_reset_stable_since_s = now_s
         heading = float(msg.heading)
         if math.isfinite(heading):
             self.filtered_heading = heading
+        if xy_frame_reset or heading_frame_reset:
+            self._handle_local_frame_reset(xy_frame_reset, heading_frame_reset)
 
     def _land_detected_callback(self, msg: VehicleLandDetected) -> None:
         self.land_detected = bool(msg.landed)
@@ -1635,6 +1727,36 @@ class FireSearchMission(Node):
             and self.armed_offboard_ready_s < 0.0
         ):
             self.armed_offboard_ready_s = perf_counter()
+
+    def _handle_local_frame_reset(self, xy_reset: bool, heading_reset: bool) -> None:
+        state = getattr(self, "state", None)
+        if state is None:
+            return
+        self.approach_start_xy = self._current_xy()
+        self.smoke_stall_watchdog_xy = self.approach_start_xy
+        self.smoke_stall_watchdog_s = perf_counter()
+        if heading_reset:
+            self.visual_bearing_rad = None
+            self.smoke_bearing_tracker.reset()
+            self.last_visual_bearing_observation_s = -1.0
+            self.last_smoke_bearing_seen_s = -999.0
+            self._reset_obstacle_planner()
+        if state in (MissionState.SEARCH, MissionState.SMOKE_APPROACH, MissionState.VISUAL_LOCK):
+            reason = []
+            if xy_reset:
+                reason.append("xy")
+            if heading_reset:
+                reason.append("heading")
+            self.get_logger().warning(
+                "PX4 local estimator frame reset detected; reacquiring visual cue before "
+                f"continuing navigation ({'/'.join(reason)} reset)."
+            )
+            self.target_observation = None
+            self.confirmed_fire = None
+            self.latest_fire_observation = None
+            self.observations = []
+            self._reset_obstacle_planner()
+            self._transition(MissionState.SEARCH)
 
     def _log_rejected_position_jump(
         self,
@@ -1670,23 +1792,23 @@ class FireSearchMission(Node):
             self.last_arm_retry_s = -999.0
             self.search_altitude_ready_since_s = -1.0
             self.unsafe_smoke_altitude_since_s = -1.0
+            self.smoke_altitude_hold_active = False
         if state == MissionState.VISUAL_LOCK:
             self.last_visual_lock_s = -1.0
             self.first_centered_s = -1.0
             self.visual_bearing_rad = None
-            self.avoid_side = None
+            self._reset_obstacle_planner()
             self.target_switch_reject_start_s = -1.0
             self.get_logger().info("Target detected; stopping search yaw for visual lock.")
         if state == MissionState.SMOKE_APPROACH:
             self.approach_start_xy = self._current_xy()
             self.last_smoke_approach_log_s = -999.0
             self.smoke_approach_started_s = perf_counter()
+            self.smoke_stall_watchdog_xy = self.approach_start_xy
+            self.smoke_stall_watchdog_s = self.smoke_approach_started_s
             self.unsafe_smoke_altitude_since_s = -1.0
-            self.avoid_side = None
-            self.smoke_corridor_index = self._initial_smoke_corridor_index()
-            self.smoke_corridor_crossing_active = False
-            self.last_smoke_corridor_index_logged = -1
-            self.last_smoke_corridor_phase_logged = ""
+            self.smoke_altitude_hold_active = False
+            self._reset_obstacle_planner()
             self.get_logger().info(
                 "Smoke cue locked; moving on the smoke bearing while avoiding obstacles."
             )
@@ -1701,17 +1823,22 @@ class FireSearchMission(Node):
                 self.observations = []
                 self.estimated_fire_target = None
                 self.visual_bearing_rad = None
+                self.smoke_bearing_tracker.reset()
                 self.last_visual_bearing_observation_s = -1.0
                 self.last_smoke_bearing_seen_s = -999.0
+                self.smoke_lock_centered_since_s = -1.0
                 self.smoke_approach_started_s = -999.0
+                self.smoke_stall_watchdog_xy = None
+                self.smoke_stall_watchdog_s = -999.0
+                self.smoke_altitude_hold_active = False
                 self.target_switch_reject_start_s = -1.0
                 self.overhead_ready_start_s = -1.0
-                self.avoid_side = None
+                self._reset_obstacle_planner()
         if state == MissionState.ARM_AND_CLIMB:
             self.last_arm_retry_s = 0.0
         if state == MissionState.APPROACH_SERVO:
             self.approach_start_xy = self._current_xy()
-            self.avoid_side = None
+            self._reset_obstacle_planner()
             self.overhead_ready_start_s = -1.0
             self.terminal_gimbal_command_start_s = -1.0
         if state in (MissionState.OVERHEAD_SERVO, MissionState.HOVER_VERIFY):
@@ -1742,8 +1869,19 @@ class FireSearchMission(Node):
         msg.direct_actuator = False
         self.offboard_pub.publish(msg)
 
-    def _publish_trajectory_setpoint(self, x: float, y: float, z: float, yaw: float) -> None:
-        x, y = self._slew_horizontal_setpoint(float(x), float(y))
+    def _publish_trajectory_setpoint(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        yaw: float,
+        horizontal_step_limit_m: float | None = None,
+    ) -> None:
+        x, y = self._slew_horizontal_setpoint(
+            float(x),
+            float(y),
+            horizontal_step_limit_m,
+        )
         msg = TrajectorySetpoint()
         msg.timestamp = self._now_us()
         msg.position = [x, y, float(z)]
@@ -1755,16 +1893,65 @@ class FireSearchMission(Node):
         self.trajectory_pub.publish(msg)
         self.last_setpoint = (x, y, float(z), float(msg.yaw))
 
-    def _slew_horizontal_setpoint(self, x: float, y: float) -> tuple[float, float]:
+    def _publish_velocity_setpoint(
+        self,
+        vx: float,
+        vy: float,
+        z: float,
+        yaw: float,
+    ) -> None:
+        msg = TrajectorySetpoint()
+        msg.timestamp = self._now_us()
+        msg.position = [math.nan, math.nan, float(z)]
+        msg.velocity = [float(vx), float(vy), math.nan]
+        msg.acceleration = [math.nan, math.nan, math.nan]
+        msg.jerk = [math.nan, math.nan, math.nan]
+        msg.yaw = float(self._wrap_pi(yaw))
+        msg.yawspeed = math.nan
+        self.trajectory_pub.publish(msg)
+        current_x, current_y = self._current_xy()
+        self.last_setpoint = (current_x, current_y, float(z), float(msg.yaw))
+
+    def _publish_smoke_velocity_towards(
+        self,
+        x: float,
+        y: float,
+        yaw: float,
+        speed_m_s: float | None = None,
+    ) -> None:
+        current_x, current_y = self._current_xy()
+        dx = x - current_x
+        dy = y - current_y
+        distance = math.hypot(dx, dy)
+        if distance < 1e-3:
+            vx = 0.0
+            vy = 0.0
+        else:
+            speed = self.smoke_approach_speed_m_s if speed_m_s is None else speed_m_s
+            vx = math.cos(math.atan2(dy, dx)) * speed
+            vy = math.sin(math.atan2(dy, dx)) * speed
+        self._publish_velocity_setpoint(vx, vy, -self.search_altitude_m, yaw)
+
+    def _slew_horizontal_setpoint(
+        self,
+        x: float,
+        y: float,
+        horizontal_step_limit_m: float | None = None,
+    ) -> tuple[float, float]:
         pose = self._pose_snapshot()
         if pose is None:
             return x, y
         dx = x - pose.x
         dy = y - pose.y
         distance = math.hypot(dx, dy)
-        if distance <= self.max_horizontal_setpoint_step_m:
+        step_limit_m = (
+            self.max_horizontal_setpoint_step_m
+            if horizontal_step_limit_m is None
+            else max(0.05, horizontal_step_limit_m)
+        )
+        if distance <= step_limit_m:
             return x, y
-        scale = self.max_horizontal_setpoint_step_m / max(distance, 1e-6)
+        scale = step_limit_m / max(distance, 1e-6)
         return pose.x + dx * scale, pose.y + dy * scale
 
     def _publish_vehicle_command(self, command: int, **params: float) -> None:
@@ -2034,6 +2221,11 @@ class FireSearchMission(Node):
         now_s = perf_counter()
         if not force and now_s - self.last_gimbal_command_s < self.gimbal_command_period_s:
             return
+        if self.gimbal_controller is None:
+            self.gimbal_pitch_rad = self.gimbal_search_pitch_rad
+            self.gimbal_yaw_rad = 0.0
+            self.last_gimbal_command_s = now_s
+            return
         self.gimbal_pitch_rad = self._clamp(
             pitch_rad,
             self.gimbal_min_pitch_rad,
@@ -2100,6 +2292,17 @@ class FireSearchMission(Node):
 
         if self.state == MissionState.SEARCH:
             current_x, current_y = self._current_xy()
+            if not self._altitude_stable_at_search_height():
+                yaw = self.last_setpoint[3]
+                self._command_gimbal(self.gimbal_search_pitch_rad, 0.0)
+                self._publish_trajectory_setpoint(
+                    current_x,
+                    current_y,
+                    -self.search_altitude_m,
+                    yaw,
+                )
+                self._log_search_altitude_hold_if_due()
+                return
             observation = self._fresh_visual_observation(self.fire_stale_hold_s)
             if observation is not None:
                 smoke_base = self._smoke_base_handoff_observation(observation)
@@ -2116,7 +2319,10 @@ class FireSearchMission(Node):
                     self._transition(MissionState.SMOKE_APPROACH)
                     return
                 self._servo_gimbal_to_observation(observation)
-                yaw = self._visual_body_yaw(observation)
+                yaw = self._visual_body_yaw(
+                    observation,
+                    update_bearing=not self._is_smoke_only(observation),
+                )
                 self._publish_trajectory_setpoint(
                     current_x, current_y, -self.search_altitude_m, yaw
                 )
@@ -2133,7 +2339,11 @@ class FireSearchMission(Node):
                     if self._local_fire_search_active():
                         self._publish_local_fire_search_setpoint(current_x, current_y)
                         return
+                    if not self._smoke_ready_to_lock(observation):
+                        return
+                    self._update_visual_bearing(observation)
                     self.last_smoke_bearing_seen_s = perf_counter()
+                    self.get_logger().info("Smoke cue centered; bearing locked for obstacle navigation.")
                     self._transition(MissionState.SMOKE_APPROACH)
                 return
             if self._local_fire_search_active():
@@ -2165,31 +2375,23 @@ class FireSearchMission(Node):
                     if self._fire_lock_allowed_after_smoke_progress(observation):
                         self._servo_gimbal_to_observation(observation)
                         yaw = self._visual_body_yaw(observation)
-                        altitude_hold = self._smoke_altitude_guard_setpoint(yaw)
-                        if altitude_hold is not None:
-                            x, y, yaw = altitude_hold
-                            self._publish_trajectory_setpoint(
-                                x,
-                                y,
-                                -self.search_altitude_m,
-                                yaw,
-                            )
-                            return
-                        bearing = self.visual_bearing_rad if self.visual_bearing_rad is not None else yaw
-                        x, y, yaw = self._obstacle_avoidance_step_setpoint(
-                            bearing,
-                            bearing,
-                            self.smoke_approach_speed_m_s,
-                            "smoke-to-fire handoff",
+                        current_x, current_y = self._current_xy()
+                        self._publish_trajectory_setpoint(
+                            current_x,
+                            current_y,
+                            -self.search_altitude_m,
+                            yaw,
                         )
-                        self._publish_trajectory_setpoint(x, y, -self.search_altitude_m, yaw)
                         self._transition(MissionState.VISUAL_LOCK)
                         return
                     observation = None
                     yaw = self.last_setpoint[3]
                 else:
                     self._servo_gimbal_to_observation(observation)
-                    self._visual_body_yaw(observation)
+                    self._visual_body_yaw(
+                        observation,
+                        update_bearing=self.obstacle_mode != "avoid",
+                    )
                     self.last_smoke_bearing_seen_s = perf_counter()
             else:
                 yaw = self.last_setpoint[3]
@@ -2199,33 +2401,31 @@ class FireSearchMission(Node):
                 perf_counter() - self.last_smoke_bearing_seen_s > self.smoke_coast_timeout_s
             )
             if self.visual_bearing_rad is None:
-                if self._smoke_corridor_active():
-                    self.visual_bearing_rad = self.last_setpoint[3]
-                else:
-                    self.get_logger().warning(
-                        "Smoke bearing is unavailable and no fire has been reacquired; resuming search."
-                    )
-                    self._reset_vision_state()
-                    self._transition(MissionState.SEARCH)
-                    return
-            elif smoke_bearing_stale and not self._smoke_corridor_active():
                 self.get_logger().warning(
-                    "Smoke bearing is stale and no fire has been reacquired; resuming search."
+                    "Smoke bearing is unavailable and no fire has been reacquired; resuming search."
                 )
                 self._reset_vision_state()
                 self._transition(MissionState.SEARCH)
                 return
             elif smoke_bearing_stale and self.verbose_navigation_logs:
                 self.get_logger().info(
-                    "Smoke cue is temporarily occluded; continuing the active corridor objective."
+                    "Smoke cue is temporarily occluded; continuing LIDAR obstacle avoidance "
+                    "on the remembered bearing."
                 )
 
-            if self._movement_stalled_in_smoke_approach():
-                self.get_logger().warning(
-                    "Smoke-guided approach is not making horizontal progress; resuming search."
+            bearing = self.visual_bearing_rad
+            if self._elapsed_state_s() < self.smoke_approach_settle_s:
+                current_x, current_y = self._current_xy()
+                self._publish_trajectory_setpoint(
+                    current_x,
+                    current_y,
+                    -self.search_altitude_m,
+                    bearing,
                 )
-                self._reset_vision_state()
-                self._transition(MissionState.SEARCH)
+                return
+
+            if self._movement_stalled_in_smoke_approach():
+                self._recover_smoke_obstacle_stall()
                 return
 
             if self._smoke_progress_ready_for_local_search():
@@ -2237,17 +2437,15 @@ class FireSearchMission(Node):
                 self._transition(MissionState.SEARCH)
                 return
 
-            bearing = self.visual_bearing_rad
             altitude_hold = self._smoke_altitude_guard_setpoint(bearing)
             if altitude_hold is not None:
                 x, y, yaw = altitude_hold
-                self._publish_trajectory_setpoint(x, y, -self.search_altitude_m, yaw)
-                return
-            corridor_setpoint = self._smoke_corridor_step_setpoint(bearing)
-            if corridor_setpoint is not None:
-                x, y, yaw = corridor_setpoint
-                self._publish_trajectory_setpoint(x, y, -self.search_altitude_m, yaw)
-                self._log_smoke_approach()
+                self._publish_trajectory_setpoint(
+                    x,
+                    y,
+                    -self.search_altitude_m,
+                    yaw,
+                )
                 return
             x, y, yaw = self._obstacle_avoidance_step_setpoint(
                 bearing,
@@ -2255,7 +2453,13 @@ class FireSearchMission(Node):
                 self.smoke_approach_speed_m_s,
                 "smoke approach",
             )
-            self._publish_trajectory_setpoint(x, y, -self.search_altitude_m, yaw)
+            self._publish_trajectory_setpoint(
+                x,
+                y,
+                -self.search_altitude_m,
+                yaw,
+                self.smoke_navigation_setpoint_step_m,
+            )
             self._log_smoke_approach()
             return
 
@@ -2503,6 +2707,29 @@ class FireSearchMission(Node):
             "Smoke cue seen during search; briefly holding yaw while waiting for a fire cue."
         )
 
+    def _smoke_ready_to_lock(self, observation: FireObservation) -> bool:
+        now_s = perf_counter()
+        if self.smoke_lock_centered_since_s < 0.0:
+            self.smoke_lock_centered_since_s = now_s
+        horizontal_error = self._observation_horizontal_error(observation)
+        if horizontal_error > self.smoke_lock_center_tolerance_fraction:
+            if now_s - self.smoke_lock_centered_since_s >= self.smoke_lock_timeout_s:
+                self.get_logger().info(
+                    "Smoke cue stayed off-center; locking camera-derived bearing "
+                    f"after {self.smoke_lock_timeout_s:.1f}s."
+                )
+                return True
+            if now_s - self.last_smoke_cue_log_s >= 1.0:
+                self.last_smoke_cue_log_s = now_s
+                self.get_logger().info(
+                    "Centering smoke cue before locking bearing: "
+                    f"horizontal_error={horizontal_error:.3f}/"
+                    f"{self.smoke_lock_center_tolerance_fraction:.3f}"
+                )
+            return False
+
+        return now_s - self.smoke_lock_centered_since_s >= self.smoke_lock_center_hold_s
+
     def _update_tracker_if_due(self) -> None:
         if not self.enable_tracker:
             return
@@ -2700,7 +2927,11 @@ class FireSearchMission(Node):
         )
         return observation.bbox_center_x, min(aim_y, observation.frame_height - 1.0)
 
-    def _visual_body_yaw(self, observation: FireObservation) -> float:
+    def _visual_body_yaw(
+        self,
+        observation: FireObservation,
+        update_bearing: bool = True,
+    ) -> float:
         pose = self._pose_snapshot()
         heading = self.last_setpoint[3] if pose is None else pose.heading
         horizontal_angle, _ = self._pixel_angles(
@@ -2709,7 +2940,8 @@ class FireSearchMission(Node):
             observation.frame_width,
             observation.frame_height,
         )
-        self._update_visual_bearing(observation, pose)
+        if update_bearing:
+            self._update_visual_bearing(observation, pose)
         yaw_step = self._clamp(
             horizontal_angle * self.alignment_yaw_gain,
             -self.alignment_max_yaw_step_rad,
@@ -2732,9 +2964,10 @@ class FireSearchMission(Node):
             observation.frame_width,
             observation.frame_height,
         )
-        return self._wrap_pi(
-            pose.heading + self.camera_yaw_offset_rad + horizontal_angle
-        )
+        yaw_offset = self.camera_yaw_offset_rad
+        if self._is_smoke_only(observation):
+            yaw_offset += self.smoke_bearing_camera_yaw_offset_rad
+        return self._wrap_pi(pose.heading + yaw_offset + horizontal_angle)
 
     def _update_visual_bearing(
         self,
@@ -2751,6 +2984,18 @@ class FireSearchMission(Node):
         measured = self._measured_observation_bearing(observation, pose)
         if measured is None:
             return self.visual_bearing_rad
+        if (
+            self._is_smoke_only(observation)
+            and self.state in (MissionState.SEARCH, MissionState.SMOKE_APPROACH)
+        ):
+            bearing, action, error = self.smoke_bearing_tracker.update(
+                measured,
+                observation.observed_s,
+            )
+            self.visual_bearing_rad = bearing
+            self.last_visual_bearing_observation_s = observation.observed_s
+            self._log_visual_bearing(action, measured, error)
+            return self.visual_bearing_rad
         self.last_visual_bearing_observation_s = observation.observed_s
         if self.visual_bearing_rad is None:
             self.visual_bearing_rad = measured
@@ -2758,10 +3003,14 @@ class FireSearchMission(Node):
             return self.visual_bearing_rad
 
         error = self._wrap_pi(measured - self.visual_bearing_rad)
-        if self.state == MissionState.SMOKE_APPROACH and self._is_smoke_only(observation):
-            self._log_visual_bearing("kept_smoke_lock", measured, error)
-            return self.visual_bearing_rad
-        if abs(error) > self.visual_bearing_gate_rad:
+        live_smoke_guidance = (
+            self.state == MissionState.SMOKE_APPROACH
+            and self._is_smoke_only(observation)
+        )
+        bearing_gate_rad = self.visual_bearing_gate_rad
+        if live_smoke_guidance:
+            bearing_gate_rad = max(bearing_gate_rad, math.radians(60.0))
+        if abs(error) > bearing_gate_rad:
             if observation.label.lower() == "fire_smoke_base":
                 if self.state in (MissionState.SMOKE_APPROACH, MissionState.VISUAL_LOCK):
                     self.visual_bearing_rad = measured
@@ -2777,6 +3026,8 @@ class FireSearchMission(Node):
             return self.visual_bearing_rad
 
         alpha = self.visual_bearing_filter_alpha
+        if live_smoke_guidance:
+            alpha = max(alpha, 0.55)
         if self.state in (
             MissionState.APPROACH_SERVO,
             MissionState.OVERHEAD_SERVO,
@@ -2980,7 +3231,7 @@ class FireSearchMission(Node):
         heading = self.last_setpoint[3] if pose is None else pose.heading
         yaw = self._visual_body_yaw(observation) if observation is not None else heading
         bearing = self.visual_bearing_rad if self.visual_bearing_rad is not None else yaw
-        lookahead_m = max(0.5, speed_m_s * 0.75)
+        lookahead_m = self._control_step_limit(speed_m_s)
         setpoint = (
             current_x + math.cos(bearing) * lookahead_m,
             current_y + math.sin(bearing) * lookahead_m,
@@ -3000,78 +3251,6 @@ class FireSearchMission(Node):
         )
         return setpoint
 
-    def _smoke_corridor_step_setpoint(self, smoke_bearing: float) -> tuple[float, float, float] | None:
-        if (
-            not self.enable_smoke_corridor_planner
-            or not self.smoke_corridor_waypoints
-            or self.smoke_corridor_index >= len(self.smoke_corridor_waypoints)
-        ):
-            return None
-
-        current_x, current_y = self._current_xy()
-        while self.smoke_corridor_index < len(self.smoke_corridor_waypoints):
-            _, waypoint_y = self.smoke_corridor_waypoints[self.smoke_corridor_index]
-            exit_y = waypoint_y + self.smoke_corridor_crossing_margin_m
-            if current_y < exit_y:
-                break
-            self.smoke_corridor_index += 1
-            self.smoke_corridor_crossing_active = False
-
-        if self.smoke_corridor_index >= len(self.smoke_corridor_waypoints):
-            if self.last_smoke_corridor_index_logged != len(self.smoke_corridor_waypoints):
-                self.last_smoke_corridor_index_logged = len(self.smoke_corridor_waypoints)
-                self.get_logger().info("Smoke corridor complete; resuming visual fire tracking.")
-            return None
-
-        waypoint_x, waypoint_y = self.smoke_corridor_waypoints[self.smoke_corridor_index]
-        entry_y = waypoint_y - self.smoke_corridor_entry_margin_m
-        exit_y = waypoint_y + self.smoke_corridor_crossing_margin_m
-        if not self.smoke_corridor_crossing_active:
-            if current_y >= entry_y and abs(current_x - waypoint_x) <= self.smoke_corridor_acceptance_m:
-                self.smoke_corridor_crossing_active = True
-            else:
-                target_y = entry_y
-                phase = "entry"
-                if current_y > entry_y and abs(current_x - waypoint_x) > self.smoke_corridor_acceptance_m:
-                    target_y = current_y
-        if self.smoke_corridor_crossing_active:
-            target_y = exit_y
-            phase = "crossing"
-        dx = waypoint_x - current_x
-        dy = target_y - current_y
-        distance = math.hypot(dx, dy)
-        if distance <= 0.01:
-            return waypoint_x, target_y, smoke_bearing
-
-        step_m = min(max(0.5, self.smoke_corridor_max_step_m), distance)
-        corridor_bearing = math.atan2(dy, dx)
-        x = current_x + math.cos(corridor_bearing) * step_m
-        y = current_y + math.sin(corridor_bearing) * step_m
-
-        now_s = perf_counter()
-        if (
-            self.smoke_corridor_index != self.last_smoke_corridor_index_logged
-            or phase != self.last_smoke_corridor_phase_logged
-            or (
-                self.verbose_navigation_logs
-                and now_s - self.last_smoke_corridor_log_s >= 1.0
-            )
-        ):
-            self.last_smoke_corridor_log_s = now_s
-            self.last_smoke_corridor_index_logged = self.smoke_corridor_index
-            self.last_smoke_corridor_phase_logged = phase
-            self.get_logger().info(
-                "Smoke corridor target: "
-                f"index={self.smoke_corridor_index + 1}/{len(self.smoke_corridor_waypoints)}, "
-                f"phase={phase}, "
-                f"target=({waypoint_x:.1f}, {target_y:.1f}), "
-                f"gap_y={waypoint_y:.1f}, "
-                f"pos=({current_x:.1f}, {current_y:.1f}), "
-                f"distance={distance:.1f}m"
-            )
-
-        return x, y, smoke_bearing
-
     def _obstacle_avoidance_step_setpoint(
         self,
         bearing: float,
@@ -3082,81 +3261,222 @@ class FireSearchMission(Node):
     ) -> tuple[float, float, float]:
         current_x, current_y = self._current_xy()
         scan = self._fresh_lidar_scan()
+        pose = self._pose_snapshot()
+        heading = self.last_setpoint[3] if pose is None else pose.heading
+        goal_angle_body = -self._wrap_pi(bearing - heading)
         if scan is None:
             self._warn_missing_lidar_if_due(context)
-            self.avoid_side = None
+            self._reset_obstacle_planner()
             if default_setpoint is not None:
                 return default_setpoint
-            lookahead_m = max(0.5, min(self.obstacle_direct_forward_step_m, speed_m_s * 0.5))
+            lookahead_m = self.obstacle_direct_forward_step_m
             return (
                 current_x + math.cos(bearing) * lookahead_m,
                 current_y + math.sin(bearing) * lookahead_m,
                 yaw,
             )
 
-        front_clearance, selected_angle, selected_clearance, direct_clear = (
-            self._select_lidar_free_sector(scan)
+        scan_2d = LidarScan2D(
+            ranges=scan.ranges,
+            angle_min=scan.angle_min,
+            angle_step=scan.angle_step,
+            range_min=scan.range_min,
+            range_max=scan.range_max,
         )
-        if direct_clear:
-            self.avoid_side = None
-            self._log_obstacle_sector_navigation(
-                context,
-                front_clearance,
-                selected_angle,
-                selected_clearance,
-                "direct",
-            )
+        decision = self.lidar_navigator.decide(scan_2d, goal_angle_body)
+        self._set_obstacle_mode(decision.mode, context, decision.goal_clearance_m)
+        self._log_obstacle_sensor_navigation(
+            context,
+            decision.status,
+            goal_angle_body,
+            decision.goal_clearance_m,
+            decision.body_angle_rad,
+            decision.selected_clearance_m,
+        )
+        if decision.hold_position:
+            return current_x, current_y, yaw
+
+        steer_bearing = self._wrap_pi(heading - decision.body_angle_rad)
+        if decision.mode == "goal_seek":
             if default_setpoint is not None:
                 return default_setpoint
-            lookahead_m = max(0.5, min(self.obstacle_direct_forward_step_m, speed_m_s * 0.5))
-            return (
-                current_x + math.cos(bearing) * lookahead_m,
-                current_y + math.sin(bearing) * lookahead_m,
-                yaw,
-            )
-
-        requested_side = "left" if selected_angle > 0.0 else "right"
-        if self.avoid_side not in ("left", "right"):
-            self.avoid_side = requested_side
-
-        lateral_sign = 1.0 if self.avoid_side == "left" else -1.0
-        committed_angle = lateral_sign * self.obstacle_max_bearing_step_rad
-        committed_clearance = self._lidar_min_range(
-            scan,
-            committed_angle,
-            self.obstacle_sector_width_rad,
-        )
-        opposite_clearance = self._lidar_min_range(
-            scan,
-            -committed_angle,
-            self.obstacle_sector_width_rad,
-        )
-        if (
-            committed_clearance < self.obstacle_min_side_clearance_m
-            and opposite_clearance > committed_clearance + 2.0
-        ):
-            self.avoid_side = "right" if self.avoid_side == "left" else "left"
-            lateral_sign *= -1.0
-            committed_angle *= -1.0
-            committed_clearance = opposite_clearance
-
-        steering_angle = committed_angle
-        if selected_angle * committed_angle > 0.0:
-            steering_angle = selected_angle
-        steer_bearing = self._wrap_pi(bearing + steering_angle)
-        step_m = self.obstacle_wall_follow_step_m
-        if committed_clearance < self.obstacle_min_forward_clearance_m:
+            step_m = self.obstacle_direct_forward_step_m
+            output_yaw = yaw
+        else:
+            step_m = self.obstacle_avoid_step_m
+            output_yaw = steer_bearing
+        if decision.selected_clearance_m < self.obstacle_min_forward_clearance_m:
             step_m *= 0.5
         x = current_x + math.cos(steer_bearing) * step_m
         y = current_y + math.sin(steer_bearing) * step_m
-        self._log_obstacle_sector_navigation(
-            context,
-            front_clearance,
-            committed_angle,
-            committed_clearance,
-            "sector",
+        self.last_obstacle_selected_angle_body = decision.body_angle_rad
+        self.last_obstacle_selected_clearance_m = decision.selected_clearance_m
+        return x, y, output_yaw
+
+    def _reset_obstacle_planner(self) -> None:
+        if hasattr(self, "lidar_navigator"):
+            self.lidar_navigator.reset()
+        self.obstacle_mode = "goal_seek"
+        self.obstacle_follow_sign = 0
+        self.last_obstacle_selected_angle_body = None
+        self.last_obstacle_selected_clearance_m = math.inf
+
+    def _set_obstacle_mode(
+        self,
+        mode: str,
+        context: str,
+        goal_clearance: float,
+    ) -> None:
+        if self.obstacle_mode == mode:
+            return
+        self.obstacle_mode = mode
+        if mode == "goal_seek":
+            self.obstacle_follow_sign = 0
+            self.last_obstacle_selected_angle_body = None
+            self.last_obstacle_selected_clearance_m = math.inf
+        self.get_logger().info(
+            "Obstacle planner mode: "
+            f"{mode}, context={context}, "
+            f"goal_clearance={goal_clearance:.1f}m"
         )
-        return x, y, yaw
+
+    def _select_reactive_lidar_heading(
+        self,
+        scan: LidarSnapshot,
+        goal_angle_body: float,
+        follow_sign: int = 0,
+    ) -> tuple[float, float]:
+        step = max(self.obstacle_sector_step_rad, scan.angle_step, math.radians(2.0))
+        lidar_left_limit = abs(self._wrap_pi(scan.angle_min + (len(scan.ranges) - 1) * scan.angle_step))
+        lidar_right_limit = abs(scan.angle_min)
+        max_angle = min(
+            self.obstacle_max_bearing_step_rad,
+            lidar_left_limit,
+            lidar_right_limit,
+        )
+        candidates: list[tuple[float, float]] = []
+        angle = -max_angle
+        while angle <= max_angle + 1e-6:
+            clearance = self._lidar_min_range(scan, angle, self.obstacle_sector_width_rad)
+            goal_progress = math.cos(self._wrap_pi(angle - goal_angle_body))
+            if goal_progress >= self.obstacle_min_goal_progress_cos:
+                candidates.append((angle, clearance))
+            angle += step
+        if not candidates:
+            angle = -max_angle
+            while angle <= max_angle + 1e-6:
+                clearance = self._lidar_min_range(scan, angle, self.obstacle_sector_width_rad)
+                candidates.append((angle, clearance))
+                angle += step
+        return max(candidates, key=self._reactive_sector_score(goal_angle_body, follow_sign))
+
+    def _select_escape_lidar_heading(self, scan: LidarSnapshot) -> tuple[float, float]:
+        step = max(self.obstacle_sector_step_rad, scan.angle_step, math.radians(2.0))
+        lidar_left_limit = abs(
+            self._wrap_pi(scan.angle_min + (len(scan.ranges) - 1) * scan.angle_step)
+        )
+        lidar_right_limit = abs(scan.angle_min)
+        max_angle = min(
+            self.obstacle_max_bearing_step_rad,
+            lidar_left_limit,
+            lidar_right_limit,
+        )
+        candidates: list[tuple[float, float]] = []
+        angle = -max_angle
+        while angle <= max_angle + 1e-6:
+            clearance = self._lidar_min_range(scan, angle, self.obstacle_sector_width_rad)
+            candidates.append((angle, clearance))
+            angle += step
+        if not candidates:
+            return 0.0, 0.0
+        return max(candidates, key=self._escape_sector_score)
+
+    def _escape_sector_score(self, item: tuple[float, float]) -> tuple[float, float]:
+        angle, clearance = item
+        continuity = 0.0
+        if self.last_obstacle_selected_angle_body is not None:
+            continuity = math.cos(
+                self._wrap_pi(angle - self.last_obstacle_selected_angle_body)
+            )
+        return (
+            clearance + 0.25 * continuity,
+            abs(angle),
+        )
+
+    def _reactive_sector_score(
+        self,
+        goal_angle_body: float,
+        follow_sign: int = 0,
+    ) -> Callable[[tuple[float, float]], tuple[float, float, float]]:
+        def score(item: tuple[float, float]) -> tuple[float, float]:
+            angle, clearance = item
+            effective_clearance = min(clearance, self.obstacle_free_distance_m)
+            goal_progress = math.cos(self._wrap_pi(angle - goal_angle_body))
+            alignment = goal_progress
+            forward_progress = max(-0.5, goal_progress)
+            smoothness = 0.0
+            if self.last_obstacle_selected_angle_body is not None:
+                smoothness = math.cos(
+                    self._wrap_pi(angle - self.last_obstacle_selected_angle_body)
+                )
+            clearance_deficit = max(0.0, self.obstacle_clear_distance_m - clearance)
+            follow_bias = 0.0
+            if follow_sign != 0 and abs(angle) > math.radians(5.0):
+                follow_bias = self.obstacle_follow_side_weight * (
+                    1.0 if angle * follow_sign > 0.0 else -1.0
+                )
+            return (
+                effective_clearance
+                + self.obstacle_goal_alignment_weight * alignment
+                + self.obstacle_forward_progress_weight * forward_progress
+                + self.obstacle_heading_smooth_weight * smoothness
+                + follow_bias
+                - clearance_deficit * self.obstacle_clearance_deficit_weight,
+                clearance,
+                -abs(self._wrap_pi(angle - goal_angle_body)),
+            )
+
+        return score
+
+    def _update_obstacle_follow_side(
+        self,
+        scan: LidarSnapshot,
+        goal_angle_body: float,
+    ) -> None:
+        current_sign = self.obstacle_follow_sign
+        if current_sign != 0:
+            side_clearance = self._obstacle_follow_side_clearance(scan, current_sign)
+            opposite_clearance = self._obstacle_follow_side_clearance(scan, -current_sign)
+            if (
+                side_clearance >= self.obstacle_min_side_clearance_m
+                or side_clearance + 0.6 >= opposite_clearance
+            ):
+                return
+
+        self.obstacle_follow_sign = self._choose_obstacle_follow_side(scan, goal_angle_body)
+
+    def _choose_obstacle_follow_side(
+        self,
+        scan: LidarSnapshot,
+        goal_angle_body: float,
+    ) -> int:
+        left_clearance = self._obstacle_follow_side_clearance(scan, 1)
+        right_clearance = self._obstacle_follow_side_clearance(scan, -1)
+        if abs(left_clearance - right_clearance) > 0.4:
+            return 1 if left_clearance > right_clearance else -1
+        return 1 if goal_angle_body >= 0.0 else -1
+
+    def _obstacle_follow_side_clearance(
+        self,
+        scan: LidarSnapshot,
+        sign: int,
+    ) -> float:
+        side_angle = math.copysign(math.radians(75.0), float(sign))
+        diagonal_angle = math.copysign(math.radians(45.0), float(sign))
+        return min(
+            self._lidar_min_range(scan, side_angle, self.obstacle_side_width_rad),
+            self._lidar_min_range(scan, diagonal_angle, self.obstacle_sector_width_rad),
+        )
 
     def _select_lidar_free_sector(
         self,
@@ -3199,9 +3519,19 @@ class FireSearchMission(Node):
     def _smoke_altitude_guard_setpoint(self, yaw: float) -> tuple[float, float, float] | None:
         pose = self._pose_snapshot()
         altitude_m = -pose.z if pose is not None else -self.last_setpoint[2]
-        if altitude_m >= self.smoke_navigation_min_altitude_m:
+        resume_altitude_m = max(
+            self.smoke_navigation_min_altitude_m,
+            self.smoke_navigation_resume_altitude_m,
+        )
+        if self.smoke_altitude_hold_active:
+            if altitude_m >= resume_altitude_m:
+                self.smoke_altitude_hold_active = False
+                self.unsafe_smoke_altitude_since_s = -1.0
+                return None
+        elif altitude_m >= self.smoke_navigation_min_altitude_m:
             self.unsafe_smoke_altitude_since_s = -1.0
             return None
+        self.smoke_altitude_hold_active = True
         current_x, current_y = self._current_xy()
         now_s = perf_counter()
         if self.unsafe_smoke_altitude_since_s < 0.0:
@@ -3210,18 +3540,18 @@ class FireSearchMission(Node):
             self.last_altitude_guard_log_s = now_s
             self.get_logger().warning(
                 "Holding horizontal smoke approach until altitude recovers: "
-                f"altitude={altitude_m:.1f}m, required={self.smoke_navigation_min_altitude_m:.1f}m"
+                f"altitude={altitude_m:.1f}m, required={resume_altitude_m:.1f}m"
             )
         if (
             now_s - self.unsafe_smoke_altitude_since_s
             >= self.smoke_altitude_recovery_timeout_s
+            and now_s - self.last_altitude_guard_log_s >= 1.0
         ):
+            self.last_altitude_guard_log_s = now_s
             self.get_logger().warning(
-                "Smoke approach stayed below safe altitude; returning to climb before "
-                "continuing navigation."
+                "Smoke approach stayed below safe altitude; holding position and "
+                "commanding climb before continuing navigation."
             )
-            self._reset_vision_state()
-            self._transition(MissionState.ARM_AND_CLIMB)
         return current_x, current_y, yaw
 
     def _fire_handoff_path_clear(self, observation: FireObservation | None) -> bool:
@@ -3236,17 +3566,54 @@ class FireSearchMission(Node):
         else:
             horizontal_error = 0.0
             centered = True
-        path_clear = clearance >= self.fire_handoff_clearance_m and centered
+        close_fire_visible = (
+            observation is not None
+            and self._is_fire_like(observation)
+            and centered
+            and self._fire_handoff_close_visual(observation)
+            and clearance >= self.fire_handoff_close_clearance_m
+            and clearance <= self.fire_handoff_close_range_m
+        )
+        path_clear = (clearance >= self.fire_handoff_clearance_m and centered) or close_fire_visible
         now_s = perf_counter()
         if not path_clear and now_s - self.last_obstacle_avoid_log_s >= 1.0:
             self.last_obstacle_avoid_log_s = now_s
+            label = "none" if observation is None else observation.label
+            source = "none" if observation is None else observation.source
+            bottom_fraction = (
+                0.0
+                if observation is None
+                else observation.bbox_y2 / max(float(observation.frame_height), 1.0)
+            )
+            height_fraction = (
+                0.0
+                if observation is None
+                else (observation.bbox_y2 - observation.bbox_y1)
+                / max(float(observation.frame_height), 1.0)
+            )
             self.get_logger().info(
                 "Waiting for clear fire handoff: "
                 f"front_clearance={clearance:.1f}/{self.fire_handoff_clearance_m:.1f}m, "
                 f"center_error={horizontal_error:.3f}/"
-                f"{self.fire_handoff_center_tolerance_fraction:.3f}"
+                f"{self.fire_handoff_center_tolerance_fraction:.3f}, "
+                f"cue={label}/{source}, bottom={bottom_fraction:.2f}, "
+                f"height={height_fraction:.2f}"
+            )
+        elif close_fire_visible and now_s - self.last_obstacle_avoid_log_s >= 1.0:
+            self.last_obstacle_avoid_log_s = now_s
+            self.get_logger().info(
+                "Close centered fire cue reached; switching from obstacle navigation to visual fire tracking."
             )
         return path_clear
+
+    def _fire_handoff_close_visual(self, observation: FireObservation) -> bool:
+        frame_height = max(float(observation.frame_height), 1.0)
+        bottom_fraction = observation.bbox_y2 / frame_height
+        height_fraction = (observation.bbox_y2 - observation.bbox_y1) / frame_height
+        return (
+            bottom_fraction >= self.fire_handoff_close_bottom_fraction
+            or height_fraction >= self.fire_handoff_close_height_fraction
+        )
 
     def _fire_lock_allowed_after_smoke_progress(
         self,
@@ -3275,28 +3642,69 @@ class FireSearchMission(Node):
     def _smoke_progress_sufficient_for_fire_lock(self) -> bool:
         return (
             self.state == MissionState.SMOKE_APPROACH
-            and self._bearing_approach_progress_m() >= self.min_smoke_progress_before_fire_lock_m
+            and self._bearing_approach_forward_progress_m()
+            >= self.min_smoke_progress_before_fire_lock_m
         )
 
     def _movement_stalled_in_smoke_approach(self) -> bool:
         if self.approach_start_xy is None or self.smoke_approach_started_s < 0.0:
             return False
+        now_s = perf_counter()
         pose = self._pose_snapshot()
         altitude_m = -pose.z if pose is not None else -self.last_setpoint[2]
         if altitude_m < self.smoke_navigation_min_altitude_m:
-            self.smoke_approach_started_s = perf_counter()
+            self.smoke_approach_started_s = now_s
             self.approach_start_xy = self._current_xy()
+            self.smoke_stall_watchdog_xy = self.approach_start_xy
+            self.smoke_stall_watchdog_s = now_s
             return False
-        if perf_counter() - self.smoke_approach_started_s < self.movement_stall_timeout_s:
+        current_xy = self._current_xy()
+        if self.smoke_stall_watchdog_xy is None or self.smoke_stall_watchdog_s < 0.0:
+            self.smoke_stall_watchdog_xy = current_xy
+            self.smoke_stall_watchdog_s = now_s
             return False
-        return self._bearing_approach_progress_m() < self.movement_stall_radius_m
+
+        watch_x, watch_y = self.smoke_stall_watchdog_xy
+        moved_m = math.hypot(current_xy[0] - watch_x, current_xy[1] - watch_y)
+        if moved_m >= self.smoke_stall_watchdog_radius_m:
+            self.smoke_stall_watchdog_xy = current_xy
+            self.smoke_stall_watchdog_s = now_s
+            return False
+
+        watchdog_stalled = (
+            now_s - self.smoke_stall_watchdog_s
+            >= self.smoke_stall_watchdog_timeout_s
+        )
+        if watchdog_stalled:
+            return True
+
+        if now_s - self.smoke_approach_started_s < self.movement_stall_timeout_s:
+            return False
+        return self._bearing_approach_forward_progress_m() < self.movement_stall_radius_m
+
+    def _recover_smoke_obstacle_stall(self) -> None:
+        current_xy = self._current_xy()
+        now_s = perf_counter()
+        self.smoke_stall_watchdog_xy = current_xy
+        self.smoke_stall_watchdog_s = now_s
+        if self.obstacle_mode == "avoid":
+            self._reset_obstacle_planner()
+            self.get_logger().warning(
+                "Smoke-guided obstacle traversal stalled; resetting LIDAR local "
+                "state and keeping the remembered smoke bearing."
+            )
+            return
+        self._reset_obstacle_planner()
+        self.get_logger().warning(
+            "Smoke-guided approach is not making horizontal progress; replanning from "
+            "the remembered smoke bearing."
+        )
 
     def _smoke_progress_ready_for_local_search(self) -> bool:
-        if self._smoke_corridor_active():
-            return False
         return (
             self.smoke_to_local_search_progress_m > 0.0
-            and self._bearing_approach_progress_m() >= self.smoke_to_local_search_progress_m
+            and self._bearing_approach_forward_progress_m()
+            >= self.smoke_to_local_search_progress_m
         )
 
     def _start_local_fire_search(self) -> None:
@@ -3404,7 +3812,7 @@ class FireSearchMission(Node):
         self.last_obstacle_avoid_log_s = now_s
         self.get_logger().info(
             "Obstacle sector navigation: "
-            f"context={context}, status={status}, side={self.avoid_side}, "
+            f"context={context}, status={status}, "
             f"front={front_clearance:.1f}m, "
             f"selected_angle={math.degrees(selected_angle):.1f}deg, "
             f"selected_clearance={selected_clearance:.1f}m"
@@ -3431,6 +3839,30 @@ class FireSearchMission(Node):
             f"right={right_clearance:.1f}m"
         )
 
+    def _log_obstacle_sensor_navigation(
+        self,
+        context: str,
+        status: str,
+        goal_angle: float,
+        goal_clearance: float,
+        selected_angle: float,
+        selected_clearance: float,
+    ) -> None:
+        if not self.verbose_navigation_logs:
+            return
+        now_s = perf_counter()
+        if now_s - self.last_obstacle_avoid_log_s < 0.8:
+            return
+        self.last_obstacle_avoid_log_s = now_s
+        self.get_logger().info(
+            "LIDAR reactive navigation: "
+            f"context={context}, status={status}, mode={self.obstacle_mode}, "
+            f"goal_angle={math.degrees(goal_angle):.1f}deg, "
+            f"goal_clearance={goal_clearance:.1f}m, "
+            f"selected_angle={math.degrees(selected_angle):.1f}deg, "
+            f"selected_clearance={selected_clearance:.1f}m"
+        )
+
     def _log_smoke_approach(self) -> None:
         if not self.verbose_navigation_logs:
             return
@@ -3445,7 +3877,8 @@ class FireSearchMission(Node):
             "Smoke-guided approach: "
             f"pos=({current_x:.1f}, {current_y:.1f}), "
             f"bearing={math.degrees(bearing):.1f}deg, "
-            f"last_smoke_age={smoke_age_s:.1f}s, avoid_side={self.avoid_side}"
+            f"last_smoke_age={smoke_age_s:.1f}s, "
+            f"obstacle_mode={self.obstacle_mode}"
         )
 
     def _visual_servo_step_setpoint(
@@ -3504,7 +3937,7 @@ class FireSearchMission(Node):
             self.approach_min_speed_scale,
             1.0,
         )
-        max_step = max(0.75, speed_m_s * 1.6 * speed_scale)
+        max_step = self._control_step_limit(speed_m_s * speed_scale)
         forward_step = self._clamp(
             signed_y * self.visual_servo_forward_gain_m,
             -max_step,
@@ -3568,7 +4001,7 @@ class FireSearchMission(Node):
             observation.frame_width,
             observation.frame_height,
         )
-        max_step = max(0.2, self.terminal_servo_max_speed_m_s * 0.75)
+        max_step = self._control_step_limit(self.terminal_servo_max_speed_m_s)
         ground_offset = self._visual_fire_base_ground_offset_body(observation)
         if ground_offset is not None:
             forward_offset_m, lateral_offset_m, _ = ground_offset
@@ -3645,7 +4078,10 @@ class FireSearchMission(Node):
         return ready
 
     def _bearing_approach_has_closed(self) -> bool:
-        return self._bearing_approach_progress_m() >= self.initial_projection_min_range_m
+        return (
+            self._bearing_approach_forward_progress_m()
+            >= self.initial_projection_min_range_m
+        )
 
     def _bearing_approach_progress_m(self) -> float:
         if self.approach_start_xy is None:
@@ -3653,6 +4089,20 @@ class FireSearchMission(Node):
         current_x, current_y = self._current_xy()
         start_x, start_y = self.approach_start_xy
         return math.hypot(current_x - start_x, current_y - start_y)
+
+    def _bearing_approach_forward_progress_m(self) -> float:
+        if self.approach_start_xy is None:
+            return 0.0
+        current_x, current_y = self._current_xy()
+        start_x, start_y = self.approach_start_xy
+        bearing = (
+            self.visual_bearing_rad
+            if self.visual_bearing_rad is not None
+            else self.last_setpoint[3]
+        )
+        return (current_x - start_x) * math.cos(bearing) + (
+            current_y - start_y
+        ) * math.sin(bearing)
 
     def _terminal_base_servo_progress_m(self) -> float:
         current_x, current_y = self._current_xy()
@@ -3662,6 +4112,8 @@ class FireSearchMission(Node):
         )
 
     def _terminal_gimbal_image_ready(self, observation: FireObservation) -> bool:
+        if self.gimbal_controller is None:
+            return observation.source != "hold"
         if self.terminal_gimbal_command_start_s < 0.0:
             return False
         ready_s = self.terminal_gimbal_command_start_s + self.terminal_gimbal_settle_s
@@ -4007,8 +4459,11 @@ class FireSearchMission(Node):
         distance = math.hypot(dx, dy)
         if distance <= 0.01:
             return target.x, target.y
-        step = min(distance, max(0.25, speed_m_s * 0.75))
+        step = min(distance, self._control_step_limit(speed_m_s))
         return current_x + dx / distance * step, current_y + dy / distance * step
+
+    def _control_step_limit(self, speed_m_s: float) -> float:
+        return max(0.20, min(self.max_horizontal_setpoint_step_m, speed_m_s * 0.55))
 
     def _yaw_to_target(self, target: GroundTarget) -> float:
         current_x, current_y = self._current_xy()
@@ -4258,8 +4713,9 @@ class FireSearchMission(Node):
     ) -> FireObservation | None:
         if (
             self.require_smoke_cue_before_fire_approach
+            and self.state in (MissionState.SEARCH, MissionState.SMOKE_APPROACH)
+            and not self._local_fire_search_active()
             and not self._fire_lock_allowed_after_smoke_progress()
-            and not any(self._is_smoke_only(observation) for observation in detector_observations)
         ):
             return None
         height, width = frame.shape[:2]
@@ -4460,6 +4916,19 @@ class FireSearchMission(Node):
             and smoke_candidates
             and not self._smoke_progress_sufficient_for_fire_lock()
         ):
+            clear_fire_candidates = [
+                observation for observation in fire_candidates
+                if (
+                    self._fire_handoff_close_visual(observation)
+                    and self._fire_handoff_path_clear(observation)
+                )
+            ]
+            if clear_fire_candidates:
+                self.get_logger().info(
+                    "Close fire cue has a clear lidar path; switching from smoke guidance to fire tracking."
+                )
+                self.target_switch_reject_start_s = -1.0
+                return max(clear_fire_candidates, key=self._observation_rank)
             return max(smoke_candidates, key=self._observation_rank)
 
         if fire_candidates:
@@ -4630,7 +5099,7 @@ class FireSearchMission(Node):
             return False
         label = observation.label.lower()
         if label in ("fire_smoke_base", "smoke_base"):
-            return False
+            return True
         return "fire" in label or observation.source == "color"
 
     def _is_smoke_only(self, observation: FireObservation | None) -> bool:
@@ -4638,7 +5107,7 @@ class FireSearchMission(Node):
             return False
         label = observation.label.lower()
         if label in ("fire_smoke_base", "smoke_base"):
-            return True
+            return False
         return "smoke" in label and not self._is_fire_like(observation)
 
     def _can_approach_observation(self, observation: FireObservation | None) -> bool:
@@ -4958,15 +5427,80 @@ class FireSearchMission(Node):
             return False
         return abs(self.filtered_position_z + altitude_m) <= self.search_altitude_tolerance_m
 
+    def _above_min_search_altitude(self) -> bool:
+        if self.filtered_position_z is None:
+            return False
+        return -self.filtered_position_z >= self.search_min_safe_altitude_m
+
     def _altitude_stable_at_search_height(self) -> bool:
         now_s = perf_counter()
-        if not self._near_altitude(self.search_altitude_m):
+        vertical_speed = (
+            0.0
+            if self.filtered_vertical_speed_m_s is None
+            else abs(self.filtered_vertical_speed_m_s)
+        )
+        z_reset_stable = (
+            self.z_reset_stable_since_s >= 0.0
+            and now_s - self.z_reset_stable_since_s >= self.search_z_reset_stable_s
+        )
+        xy_reset_stable = (
+            self.xy_reset_stable_since_s >= 0.0
+            and now_s - self.xy_reset_stable_since_s
+            >= self.search_horizontal_reset_stable_s
+        )
+        heading_reset_stable = (
+            self.heading_reset_stable_since_s >= 0.0
+            and now_s - self.heading_reset_stable_since_s
+            >= self.search_heading_reset_stable_s
+        )
+        if (
+            not self._above_min_search_altitude()
+            or vertical_speed > self.search_vertical_speed_tolerance_m_s
+            or not xy_reset_stable
+            or not z_reset_stable
+            or not heading_reset_stable
+        ):
             self.search_altitude_ready_since_s = -1.0
             return False
         if self.search_altitude_ready_since_s < 0.0:
             self.search_altitude_ready_since_s = now_s
             return False
         return now_s - self.search_altitude_ready_since_s >= self.search_altitude_stable_s
+
+    def _log_search_altitude_hold_if_due(self) -> None:
+        now_s = perf_counter()
+        if now_s - self.last_readiness_log_s < 2.0:
+            return
+        self.last_readiness_log_s = now_s
+        z_text = "none" if self.filtered_position_z is None else f"{self.filtered_position_z:.2f}"
+        vz_text = (
+            "none"
+            if self.filtered_vertical_speed_m_s is None
+            else f"{self.filtered_vertical_speed_m_s:.2f}"
+        )
+        z_reset_age = (
+            -1.0
+            if self.z_reset_stable_since_s < 0.0
+            else now_s - self.z_reset_stable_since_s
+        )
+        xy_reset_age = (
+            -1.0
+            if self.xy_reset_stable_since_s < 0.0
+            else now_s - self.xy_reset_stable_since_s
+        )
+        heading_reset_age = (
+            -1.0
+            if self.heading_reset_stable_since_s < 0.0
+            else now_s - self.heading_reset_stable_since_s
+        )
+        self.get_logger().info(
+            "Holding search until altitude estimator is stable: "
+            f"z={z_text}, vz={vz_text}, "
+            f"xy_reset_age={xy_reset_age:.1f}/{self.search_horizontal_reset_stable_s:.1f}s, "
+            f"z_reset_age={z_reset_age:.1f}/{self.search_z_reset_stable_s:.1f}s, "
+            f"heading_reset_age={heading_reset_age:.1f}/{self.search_heading_reset_stable_s:.1f}s, "
+            f"min_alt={self.search_min_safe_altitude_m:.1f}m"
+        )
 
     def _offboard_airborne_ready(self) -> bool:
         status = self.vehicle_status
@@ -5003,9 +5537,29 @@ class FireSearchMission(Node):
         arming_state = status.arming_state if status is not None else None
         nav_state = status.nav_state if status is not None else None
         z_text = "none" if self.filtered_position_z is None else f"{self.filtered_position_z:.2f}"
+        vz_text = (
+            "none"
+            if self.filtered_vertical_speed_m_s is None
+            else f"{self.filtered_vertical_speed_m_s:.2f}"
+        )
         xy_text = "none"
         if self.filtered_position_xy is not None:
             xy_text = f"({self.filtered_position_xy[0]:.2f}, {self.filtered_position_xy[1]:.2f})"
+        z_reset_age = (
+            -1.0
+            if self.z_reset_stable_since_s < 0.0
+            else now_s - self.z_reset_stable_since_s
+        )
+        xy_reset_age = (
+            -1.0
+            if self.xy_reset_stable_since_s < 0.0
+            else now_s - self.xy_reset_stable_since_s
+        )
+        heading_reset_age = (
+            -1.0
+            if self.heading_reset_stable_since_s < 0.0
+            else now_s - self.heading_reset_stable_since_s
+        )
         self.get_logger().info(
             "Offboard readiness: "
             f"elapsed={self._elapsed_state_s():.1f}s, "
@@ -5013,7 +5567,10 @@ class FireSearchMission(Node):
             f"armed={arming_state == VehicleStatus.ARMING_STATE_ARMED}, "
             f"nav_offboard={nav_state == VehicleStatus.NAVIGATION_STATE_OFFBOARD}, "
             f"arming_state={arming_state}, nav_state={nav_state}, "
-            f"position_xy={xy_text}, z={z_text}, "
+            f"position_xy={xy_text}, z={z_text}, vz={vz_text}, "
+            f"xy_reset_age={xy_reset_age:.1f}/{self.search_horizontal_reset_stable_s:.1f}s, "
+            f"z_reset_age={z_reset_age:.1f}/{self.search_z_reset_stable_s:.1f}s, "
+            f"heading_reset_age={heading_reset_age:.1f}/{self.search_heading_reset_stable_s:.1f}s, "
             f"near_alt={self._near_altitude(self.search_altitude_m)}"
         )
 
