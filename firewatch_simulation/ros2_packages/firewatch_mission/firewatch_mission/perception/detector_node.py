@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+from pathlib import Path
+import os
+import sys
+import threading
+from time import perf_counter
+
+import cv2
+import numpy as np
+import rclpy
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
+
+from firewatch_mission.msg_like.types import Detection
+from firewatch_mission.msg_like.types import DetectionArray
+from firewatch_mission.msg_like.types import encode_std
+
+
+class DetectorNode(Node):
+    def __init__(self) -> None:
+        super().__init__("firewatch_detector")
+        self.declare_parameter("model_id", "LK-ROBOTICS/nxp-sf-yolo11n-balanced")
+        self.declare_parameter("model_path", "")
+        self.declare_parameter("image_size", 416)
+        self.declare_parameter("max_fps", 3.0)
+        self.declare_parameter("confidence_smoke", 0.15)
+        self.declare_parameter("confidence_fire", 0.25)
+        self.declare_parameter("iou", 0.45)
+        self.declare_parameter("device", "cpu")
+
+        _ensure_detector_import_path()
+        from firewatch_yolo.model import FireDetector
+
+        model_path_param = str(self.get_parameter("model_path").value)
+        self._detector = FireDetector(
+            model_id=str(self.get_parameter("model_id").value),
+            model_path=Path(model_path_param).expanduser() if model_path_param else None,
+            confidence=min(
+                float(self.get_parameter("confidence_smoke").value),
+                float(self.get_parameter("confidence_fire").value),
+            ),
+            iou=float(self.get_parameter("iou").value),
+            image_size=int(self.get_parameter("image_size").value),
+            device=str(self.get_parameter("device").value),
+        )
+        self._busy = False
+        self._lock = threading.Lock()
+        self._last_started_s = -1.0
+        self._frames_seen = 0
+        self._frames_started = 0
+        self._frames_published = 0
+        self._last_diagnostic_s = 0.0
+        self._min_interval_s = 1.0 / max(0.1, float(self.get_parameter("max_fps").value))
+        self._pub = self.create_publisher(type(encode_std({})), "/firewatch/perception/detections", 10)
+        self.create_subscription(
+            Image,
+            "/firewatch/camera/image_raw",
+            self._image_callback,
+            qos_profile_sensor_data,
+        )
+        self.get_logger().info(
+            "Detector ready: "
+            f"model={self._detector.model_path}, device={self._detector.device}, "
+            f"imgsz={self._detector.image_size}, max_fps={1.0 / self._min_interval_s:.1f}"
+        )
+
+    def _image_callback(self, msg: Image) -> None:
+        now_s = self.get_clock().now().nanoseconds / 1e9
+        with self._lock:
+            self._frames_seen += 1
+            if self._busy or now_s - self._last_started_s < self._min_interval_s:
+                return
+            frame = self._image_to_bgr(msg)
+            if frame is None:
+                return
+            self._busy = True
+            self._last_started_s = now_s
+            self._frames_started += 1
+        threading.Thread(target=self._run_detector, args=(frame, now_s), daemon=True).start()
+
+    def _image_to_bgr(self, msg: Image) -> np.ndarray | None:
+        if msg.height <= 0 or msg.width <= 0:
+            return None
+        encoding = msg.encoding.lower()
+        channels = 4 if encoding in ("rgba8", "bgra8") else 3
+        try:
+            arr = np.frombuffer(msg.data, dtype=np.uint8)
+            arr = arr.reshape((msg.height, msg.step))[:, : msg.width * channels]
+            arr = arr.reshape((msg.height, msg.width, channels)).copy()
+        except ValueError:
+            self.get_logger().warning("Rejected malformed image frame from ROS bridge.")
+            return None
+        if encoding == "rgb8":
+            return cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
+        if encoding == "rgba8":
+            return cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR)
+        if encoding == "bgra8":
+            return cv2.cvtColor(arr, cv2.COLOR_BGRA2BGR)
+        return arr
+
+    def _run_detector(self, frame_bgr: np.ndarray, stamp_s: float) -> None:
+        started = perf_counter()
+        try:
+            prediction = self._detector.predict(frame_bgr)
+            detections = []
+            smoke_threshold = float(self.get_parameter("confidence_smoke").value)
+            fire_threshold = float(self.get_parameter("confidence_fire").value)
+            height, width = frame_bgr.shape[:2]
+            for raw in prediction.detections:
+                label = _normalize_label(raw.label)
+                threshold = smoke_threshold if label == "smoke" else fire_threshold
+                if label not in ("smoke", "fire") or raw.confidence < threshold:
+                    continue
+                detections.append(
+                    Detection(
+                        label=label,
+                        confidence=float(raw.confidence),
+                        bbox_xyxy=tuple(float(v) for v in raw.xyxy),
+                        image_width=width,
+                        image_height=height,
+                        stamp=stamp_s,
+                    )
+                )
+            self._pub.publish(
+                encode_std(
+                    DetectionArray(
+                        detections=tuple(detections),
+                        image_width=frame_bgr.shape[1],
+                        image_height=frame_bgr.shape[0],
+                        stamp=stamp_s,
+                        inference_ms=(perf_counter() - started) * 1000.0,
+                    )
+                )
+            )
+            self._frames_published += 1
+            self._maybe_log_diagnostic(stamp_s, detections, (perf_counter() - started) * 1000.0)
+        except Exception as exc:
+            self.get_logger().error(f"Detector inference failed: {exc}")
+        finally:
+            with self._lock:
+                self._busy = False
+
+    def _maybe_log_diagnostic(self, now_s: float, detections: list[Detection], inference_ms: float) -> None:
+        if now_s - self._last_diagnostic_s < 5.0:
+            return
+        self._last_diagnostic_s = now_s
+        labels = ",".join(sorted({item.label for item in detections})) or "none"
+        self.get_logger().info(
+            "Detector status: "
+            f"frames_seen={self._frames_seen}, inference_started={self._frames_started}, "
+            f"published={self._frames_published}, detections={len(detections)} ({labels}), "
+            f"last_inference_ms={inference_ms:.1f}"
+        )
+
+
+def _normalize_label(label: str) -> str:
+    lower = label.lower()
+    if "smoke" in lower:
+        return "smoke"
+    if "fire" in lower or "flame" in lower:
+        return "fire"
+    return lower
+
+
+def _ensure_detector_import_path() -> None:
+    version = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    venv = Path(os.environ.get("FIREWATCH_VENV", str(Path.home() / "ws_px4_ros2" / ".venv-firewatch")))
+    detector_src = os.environ.get("FIREWATCH_YOLO_SRC", "")
+    site_packages = venv / "lib" / version / "site-packages"
+    candidates = [
+        Path(detector_src).expanduser() if detector_src else None,
+        site_packages,
+        Path.cwd() / "firewatch_yolo" / "src",
+        Path.home() / "ros_lab_fire_push" / "firewatch_simulation" / "firewatch_yolo" / "src",
+        Path("/home/adamhaz/ros_lab_fire_push/firewatch_simulation/firewatch_yolo/src"),
+        Path(__file__).resolve().parents[5] / "firewatch_yolo" / "src",
+    ]
+    candidates.extend(_editable_paths(site_packages, "firewatch_yolo"))
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        if (
+            (candidate / "firewatch_yolo").is_dir()
+            or (candidate / "ultralytics").is_dir()
+            or (candidate / "torch").is_dir()
+        ) and str(candidate) not in sys.path:
+            sys.path.insert(0, str(candidate))
+
+
+def _editable_paths(site_packages: Path, package_name: str) -> list[Path]:
+    paths: list[Path] = []
+    for pth in site_packages.glob(f"__editable__.{package_name}-*.pth"):
+        try:
+            for line in pth.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped and not stripped.startswith("import "):
+                    paths.append(Path(stripped).expanduser())
+        except OSError:
+            continue
+    return paths
+
+
+def main(args=None) -> None:
+    rclpy.init(args=args)
+    node = DetectorNode()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

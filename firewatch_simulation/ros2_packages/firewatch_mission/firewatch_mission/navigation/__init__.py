@@ -1,0 +1,1 @@
+"""LiDAR-only obstacle avoidance."""

@@ -1,0 +1,482 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdf version="1.9">
+  <model name="firewatch_fire">
+    <static>true</static>
+    <link name="fire_link">
+      <pose>0 0 0 0 0 0</pose>
+
+      <collision name="fire_body_collision">
+        <pose>0 0 2.25 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>2.85</radius>
+            <length>4.50</length>
+          </cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>0.7</mu>
+              <mu2>0.7</mu2>
+            </ode>
+          </friction>
+          <bounce>
+            <restitution_coefficient>0.02</restitution_coefficient>
+            <threshold>0.01</threshold>
+          </bounce>
+          <contact/>
+        </surface>
+      </collision>
+
+      <sensor name="fire_body_contact_sensor" type="contact">
+        <always_on>true</always_on>
+        <update_rate>100</update_rate>
+        <contact>
+          <collision>fire_body_collision</collision>
+        </contact>
+      </sensor>
+
+      <visual name="scorched_ground">
+        <pose>0 0 0.015 0 0 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <geometry>
+          <plane>
+            <normal>0 0 1</normal>
+            <size>8.5 8.5</size>
+          </plane>
+        </geometry>
+        <material>
+          <ambient>0.34 0.30 0.25 1</ambient>
+          <diffuse>0.34 0.30 0.25 1</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.05 0.015 0.004 1</emissive>
+          <pbr>
+            <metal>
+              <albedo_map>model://firewatch_fire/materials/textures/firewatch_scorch.png</albedo_map>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+
+      <visual name="ember_bed_outer">
+        <pose>0 0 0.055 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>2.15</radius>
+            <length>0.11</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.055 0.040 0.032 1</ambient>
+          <diffuse>0.085 0.060 0.045 1</diffuse>
+          <specular>0.025 0.018 0.014 1</specular>
+          <emissive>0.20 0.045 0.006 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="ember_bed_core">
+        <pose>0.10 -0.05 0.13 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>1.20</radius>
+            <length>0.13</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.65 0.11 0.015 1</ambient>
+          <diffuse>0.95 0.18 0.02 1</diffuse>
+          <specular>0.18 0.08 0.02 1</specular>
+          <emissive>1.00 0.18 0.015 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="charred_log_a">
+        <pose>0.00 -0.28 0.24 1.5708 0 0.22</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.18</radius>
+            <length>3.55</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.026 0.021 0.018 1</ambient>
+          <diffuse>0.048 0.038 0.030 1</diffuse>
+          <specular>0.025 0.018 0.014 1</specular>
+          <emissive>0.06 0.016 0.002 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="charred_log_b">
+        <pose>-0.16 0.30 0.25 1.5708 0 1.80</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.16</radius>
+            <length>3.25</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.024 0.020 0.017 1</ambient>
+          <diffuse>0.045 0.036 0.030 1</diffuse>
+          <specular>0.022 0.016 0.012 1</specular>
+          <emissive>0.06 0.014 0.002 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="charred_log_c">
+        <pose>0.14 0.08 0.28 1.5708 0 2.72</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.13</radius>
+            <length>2.90</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.025 0.020 0.017 1</ambient>
+          <diffuse>0.044 0.034 0.028 1</diffuse>
+          <specular>0.020 0.015 0.012 1</specular>
+          <emissive>0.045 0.012 0.002 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_outer_back">
+        <pose>-0.42 0.12 1.75 0.02 -0.06 -0.20</pose>
+        <geometry>
+          <cone>
+            <radius>1.25</radius>
+            <length>3.50</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.54 0.045 0.010 1</ambient>
+          <diffuse>0.95 0.12 0.020 1</diffuse>
+          <specular>0.30 0.08 0.025 1</specular>
+          <emissive>1.00 0.12 0.015 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_outer_right">
+        <pose>0.54 -0.18 1.58 -0.03 0.08 0.35</pose>
+        <geometry>
+          <cone>
+            <radius>1.10</radius>
+            <length>3.15</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.62 0.060 0.012 1</ambient>
+          <diffuse>1.00 0.16 0.025 1</diffuse>
+          <specular>0.35 0.10 0.030 1</specular>
+          <emissive>1.00 0.18 0.020 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_outer_left">
+        <pose>-0.72 -0.22 1.42 0.05 0.06 -0.70</pose>
+        <geometry>
+          <cone>
+            <radius>0.95</radius>
+            <length>2.85</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.50 0.035 0.010 1</ambient>
+          <diffuse>0.88 0.10 0.018 1</diffuse>
+          <specular>0.25 0.06 0.020 1</specular>
+          <emissive>0.95 0.10 0.014 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_mid_center">
+        <pose>0.06 -0.02 1.95 -0.02 0.03 0.12</pose>
+        <geometry>
+          <cone>
+            <radius>0.86</radius>
+            <length>3.90</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.90 0.18 0.020 1</ambient>
+          <diffuse>1.00 0.30 0.035 1</diffuse>
+          <specular>0.48 0.16 0.040 1</specular>
+          <emissive>1.00 0.32 0.030 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_mid_front">
+        <pose>0.34 -0.48 1.45 0.04 -0.05 0.60</pose>
+        <geometry>
+          <cone>
+            <radius>0.72</radius>
+            <length>2.90</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.95 0.22 0.025 1</ambient>
+          <diffuse>1.00 0.38 0.040 1</diffuse>
+          <specular>0.55 0.18 0.045 1</specular>
+          <emissive>1.00 0.40 0.035 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_mid_rear">
+        <pose>-0.10 0.52 1.35 -0.05 0.04 -0.42</pose>
+        <geometry>
+          <cone>
+            <radius>0.70</radius>
+            <length>2.70</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.86 0.14 0.018 1</ambient>
+          <diffuse>1.00 0.28 0.032 1</diffuse>
+          <specular>0.45 0.14 0.035 1</specular>
+          <emissive>1.00 0.28 0.028 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_inner_tall">
+        <pose>0.02 -0.04 1.65 0.02 0.02 0</pose>
+        <geometry>
+          <cone>
+            <radius>0.44</radius>
+            <length>3.30</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>1.00 0.60 0.070 1</ambient>
+          <diffuse>1.00 0.86 0.130 1</diffuse>
+          <specular>0.80 0.55 0.150 1</specular>
+          <emissive>1.00 0.78 0.090 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_inner_front">
+        <pose>0.34 -0.34 1.18 0.03 -0.04 0.28</pose>
+        <geometry>
+          <cone>
+            <radius>0.34</radius>
+            <length>2.35</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>1.00 0.70 0.090 1</ambient>
+          <diffuse>1.00 0.92 0.180 1</diffuse>
+          <specular>0.90 0.65 0.180 1</specular>
+          <emissive>1.00 0.86 0.120 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="flame_inner_left">
+        <pose>-0.42 -0.18 1.05 -0.04 0.05 -0.35</pose>
+        <geometry>
+          <cone>
+            <radius>0.30</radius>
+            <length>2.10</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>1.00 0.64 0.070 1</ambient>
+          <diffuse>1.00 0.84 0.140 1</diffuse>
+          <specular>0.85 0.56 0.140 1</specular>
+          <emissive>1.00 0.78 0.100 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_column_low">
+        <pose>0.20 0.18 3.05 0.06 -0.03 0.20</pose>
+        <geometry>
+          <cone>
+            <radius>1.55</radius>
+            <length>3.25</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.20 0.20 0.20 0.78</ambient>
+          <diffuse>0.30 0.30 0.30 0.78</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.04 0.04 0.04 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_column_mid">
+        <pose>-0.42 0.42 4.25 -0.08 0.06 -0.55</pose>
+        <geometry>
+          <cone>
+            <radius>1.90</radius>
+            <length>3.70</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.16 0.16 0.16 0.70</ambient>
+          <diffuse>0.26 0.26 0.26 0.70</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.025 0.025 0.025 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_lobe_left">
+        <pose>-1.05 0.10 4.65 0 0 0</pose>
+        <geometry>
+          <sphere>
+            <radius>1.10</radius>
+          </sphere>
+        </geometry>
+        <material>
+          <ambient>0.18 0.18 0.18 0.68</ambient>
+          <diffuse>0.28 0.28 0.28 0.68</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.025 0.025 0.025 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_lobe_right">
+        <pose>0.95 0.28 4.95 0 0 0</pose>
+        <geometry>
+          <sphere>
+            <radius>1.25</radius>
+          </sphere>
+        </geometry>
+        <material>
+          <ambient>0.20 0.20 0.20 0.64</ambient>
+          <diffuse>0.32 0.32 0.32 0.64</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.03 0.03 0.03 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_lobe_top">
+        <pose>0.08 0.50 5.95 0 0 0</pose>
+        <geometry>
+          <sphere>
+            <radius>1.45</radius>
+          </sphere>
+        </geometry>
+        <material>
+          <ambient>0.22 0.22 0.22 0.58</ambient>
+          <diffuse>0.36 0.36 0.36 0.58</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.035 0.035 0.035 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_column_high">
+        <pose>-0.28 0.72 7.55 -0.10 0.04 -0.35</pose>
+        <geometry>
+          <cone>
+            <radius>2.20</radius>
+            <length>5.30</length>
+          </cone>
+        </geometry>
+        <material>
+          <ambient>0.18 0.18 0.18 0.62</ambient>
+          <diffuse>0.31 0.31 0.31 0.62</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.028 0.028 0.028 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_plume_crown_a">
+        <pose>-0.72 1.05 10.20 0 0 0</pose>
+        <geometry>
+          <sphere>
+            <radius>2.15</radius>
+          </sphere>
+        </geometry>
+        <material>
+          <ambient>0.24 0.24 0.24 0.55</ambient>
+          <diffuse>0.40 0.40 0.40 0.55</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.035 0.035 0.035 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_plume_crown_b">
+        <pose>1.10 0.54 11.15 0 0 0</pose>
+        <geometry>
+          <sphere>
+            <radius>2.55</radius>
+          </sphere>
+        </geometry>
+        <material>
+          <ambient>0.27 0.27 0.27 0.50</ambient>
+          <diffuse>0.46 0.46 0.46 0.50</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.040 0.040 0.040 1</emissive>
+        </material>
+      </visual>
+
+      <visual name="smoke_plume_crown_c">
+        <pose>0.08 1.42 12.65 0 0 0</pose>
+        <geometry>
+          <sphere>
+            <radius>2.35</radius>
+          </sphere>
+        </geometry>
+        <material>
+          <ambient>0.30 0.30 0.30 0.44</ambient>
+          <diffuse>0.52 0.52 0.52 0.44</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+          <emissive>0.045 0.045 0.045 1</emissive>
+        </material>
+      </visual>
+
+      <particle_emitter name="flame_sparks" type="cylinder">
+        <pose>0 0 0.35 0 0 0</pose>
+        <emitting>false</emitting>
+        <size>1.20 1.20 0.18</size>
+        <particle_size>0.18 0.18 0.18</particle_size>
+        <lifetime>1.0</lifetime>
+        <min_velocity>0.8</min_velocity>
+        <max_velocity>2.4</max_velocity>
+        <scale_rate>0.25</scale_rate>
+        <rate>24</rate>
+        <color_start>1.0 0.62 0.08 0.88</color_start>
+        <color_end>0.9 0.05 0.01 0.04</color_end>
+        <particle_scatter_ratio>0.55</particle_scatter_ratio>
+      </particle_emitter>
+
+      <particle_emitter name="smoke_particles" type="cylinder">
+        <pose>0 0 2.60 0 0 0</pose>
+        <emitting>false</emitting>
+        <size>4.60 4.60 0.55</size>
+        <particle_size>1.60 1.60 1.60</particle_size>
+        <lifetime>12.0</lifetime>
+        <min_velocity>0.55</min_velocity>
+        <max_velocity>1.55</max_velocity>
+        <scale_rate>0.58</scale_rate>
+        <rate>70</rate>
+        <color_start>0.13 0.13 0.13 0.52</color_start>
+        <color_end>0.64 0.64 0.64 0.035</color_end>
+        <particle_scatter_ratio>0.90</particle_scatter_ratio>
+      </particle_emitter>
+
+      <light name="fire_glow_core" type="point">
+        <pose>0 0 1.45 0 0 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <intensity>7.0</intensity>
+        <diffuse>1.0 0.42 0.08 1</diffuse>
+        <specular>1.0 0.24 0.05 1</specular>
+        <attenuation>
+          <range>28</range>
+          <constant>0.34</constant>
+          <linear>0.065</linear>
+          <quadratic>0.015</quadratic>
+        </attenuation>
+      </light>
+
+      <light name="fire_glow_upper" type="point">
+        <pose>0.18 -0.10 3.05 0 0 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <intensity>2.4</intensity>
+        <diffuse>1.0 0.30 0.05 1</diffuse>
+        <specular>0.7 0.18 0.04 1</specular>
+        <attenuation>
+          <range>18</range>
+          <constant>0.50</constant>
+          <linear>0.090</linear>
+          <quadratic>0.025</quadratic>
+        </attenuation>
+      </light>
+    </link>
+  </model>
+</sdf>
