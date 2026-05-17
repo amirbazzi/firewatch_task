@@ -12,7 +12,6 @@ from firewatch_mission.common.geometry import horizontal_image_angle
 from firewatch_mission.common.geometry import image_error
 from firewatch_mission.msg_like.types import FireLock
 from firewatch_mission.msg_like.types import OverheadAlignment
-from firewatch_mission.msg_like.types import SmokeBearing
 from firewatch_mission.msg_like.types import decode_std
 from firewatch_mission.msg_like.types import detections_from_dict
 from firewatch_mission.msg_like.types import encode_std
@@ -65,6 +64,7 @@ class TargetTrackerNode(Node):
         smoke = best_by_label(data.detections, "smoke")
         fire = best_by_label(data.detections, "fire")
         self._maybe_log_diagnostic(now_s, len(data.detections), smoke is not None, fire is not None, data.inference_ms)
+        smoke_count = sum(1 for detection in data.detections if detection.label == "smoke")
 
         smoke_candidate = select_smoke_bearing_candidate(
             data.detections,
@@ -78,7 +78,7 @@ class TargetTrackerNode(Node):
                 math.radians(float(self.get_parameter("camera_hfov_deg").value)),
             )
             estimate = self._smoke_stabilizer.update(
-                measured_bearing_rad=wrap_pi(self._vehicle_heading_ned + angle),
+                measured_bearing_rad=wrap_pi(self._vehicle_heading_ned - angle),
                 confidence=smoke_candidate.detection.confidence,
                 image_error_x=smoke_candidate.image_error_x,
                 score=smoke_candidate.score,
@@ -98,12 +98,30 @@ class TargetTrackerNode(Node):
                         "score": estimate.score,
                         "bottom_fraction": smoke_candidate.bottom_fraction,
                         "area_fraction": smoke_candidate.area_fraction,
+                        "raw_smoke_count": smoke_count,
+                        "accepted_candidate": True,
                     }
                 )
             )
         else:
             self._smoke_pub.publish(
-                encode_std(SmokeBearing(False, 0.0, 0.0, 0.0, float("inf")))
+                encode_std(
+                    {
+                        "valid": False,
+                        "bearing_ned_rad": 0.0,
+                        "confidence": 0.0,
+                        "image_error_x": 0.0,
+                        "age_s": float("inf"),
+                        "sample_count": 0,
+                        "spread_deg": 999.0,
+                        "action": "candidate_rejected" if smoke_count > 0 else "no_smoke_box",
+                        "score": 0.0,
+                        "bottom_fraction": 0.0,
+                        "area_fraction": 0.0,
+                        "raw_smoke_count": smoke_count,
+                        "accepted_candidate": False,
+                    }
+                )
             )
 
         if fire is None:

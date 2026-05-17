@@ -3,7 +3,7 @@ firewatch_mission_manager:
     search_altitude_m: 6.75
     smoke_follow_speed_m_s: 0.9
     visual_servo_speed_scale: 1.0
-    search_yaw_rate_rad_s: 0.35
+    search_yaw_rate_rad_s: 0.18
     airborne_altitude_fraction: 0.85
     smoke_memory_s: 22.0
     smoke_bearing_update_alpha: 0.12
@@ -33,9 +33,9 @@ firewatch_target_tracker:
     smoke_filter_alpha: 0.25
     smoke_gate_deg: 35.0
     smoke_stability_window_s: 2.0
-    smoke_stability_min_samples: 3
-    smoke_stability_max_spread_deg: 22.0
-    smoke_edge_reject_fraction: 0.08
+    smoke_stability_min_samples: 2
+    smoke_stability_max_spread_deg: 28.0
+    smoke_edge_reject_fraction: 0.02
     smoke_min_bottom_fraction: 0.05
     smoke_min_area_fraction: 0.002
     max_detection_age_s: 1.5
