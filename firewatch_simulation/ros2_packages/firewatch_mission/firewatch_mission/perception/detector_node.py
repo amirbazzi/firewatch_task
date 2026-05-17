@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import os
 import sys
@@ -30,6 +31,9 @@ class DetectorNode(Node):
         self.declare_parameter("confidence_fire", 0.25)
         self.declare_parameter("iou", 0.45)
         self.declare_parameter("device", "cpu")
+        self.declare_parameter("debug_save_dir", "")
+        self.declare_parameter("debug_save_interval_s", 1.0)
+        self.declare_parameter("debug_save_max_images", 0)
 
         _ensure_detector_import_path()
         from firewatch_yolo.model import FireDetector
@@ -53,6 +57,8 @@ class DetectorNode(Node):
         self._frames_started = 0
         self._frames_published = 0
         self._last_diagnostic_s = 0.0
+        self._last_debug_save_s = -1.0
+        self._debug_saved_count = 0
         self._min_interval_s = 1.0 / max(0.1, float(self.get_parameter("max_fps").value))
         self._pub = self.create_publisher(type(encode_std({})), "/firewatch/perception/detections", 10)
         self.create_subscription(
@@ -136,6 +142,7 @@ class DetectorNode(Node):
                 )
             )
             self._frames_published += 1
+            self._maybe_save_debug_frame(frame_bgr, detections, stamp_s, (perf_counter() - started) * 1000.0)
             self._maybe_log_diagnostic(stamp_s, detections, (perf_counter() - started) * 1000.0)
         except Exception as exc:
             self.get_logger().error(f"Detector inference failed: {exc}")
@@ -154,6 +161,70 @@ class DetectorNode(Node):
             f"published={self._frames_published}, detections={len(detections)} ({labels}), "
             f"last_inference_ms={inference_ms:.1f}"
         )
+
+    def _maybe_save_debug_frame(self, frame_bgr: np.ndarray, detections: list[Detection], stamp_s: float, inference_ms: float) -> None:
+        save_dir_param = str(self.get_parameter("debug_save_dir").value).strip()
+        if not save_dir_param:
+            return
+        max_images = int(self.get_parameter("debug_save_max_images").value)
+        if max_images <= 0 or self._debug_saved_count >= max_images:
+            return
+        interval_s = max(0.0, float(self.get_parameter("debug_save_interval_s").value))
+        if self._last_debug_save_s >= 0.0 and stamp_s - self._last_debug_save_s < interval_s:
+            return
+
+        save_dir = Path(save_dir_param).expanduser()
+        try:
+            save_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            self.get_logger().warning(f"Could not create detector debug directory {save_dir}: {exc}")
+            return
+
+        annotated = frame_bgr.copy()
+        for detection in detections:
+            x1, y1, x2, y2 = (int(round(v)) for v in detection.bbox_xyxy)
+            color = (180, 180, 180) if detection.label == "smoke" else (0, 80, 255)
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+            cv2.putText(
+                annotated,
+                f"{detection.label} {detection.confidence:.2f}",
+                (x1, max(14, y1 - 5)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                color,
+                1,
+                cv2.LINE_AA,
+            )
+
+        index = self._debug_saved_count + 1
+        stem = f"detector_{index:04d}_{int(stamp_s * 1000):013d}"
+        image_path = save_dir / f"{stem}.jpg"
+        meta_path = save_dir / f"{stem}.json"
+        metadata = {
+            "stamp_s": stamp_s,
+            "inference_ms": inference_ms,
+            "image_width": int(frame_bgr.shape[1]),
+            "image_height": int(frame_bgr.shape[0]),
+            "detections": [
+                {
+                    "label": item.label,
+                    "confidence": item.confidence,
+                    "bbox_xyxy": list(item.bbox_xyxy),
+                }
+                for item in detections
+            ],
+        }
+        try:
+            if not cv2.imwrite(str(image_path), annotated):
+                self.get_logger().warning(f"Could not write detector debug image {image_path}")
+                return
+            meta_path.write_text(json.dumps(metadata, indent=2, sort_keys=True), encoding="utf-8")
+        except OSError as exc:
+            self.get_logger().warning(f"Could not write detector debug output: {exc}")
+            return
+
+        self._last_debug_save_s = stamp_s
+        self._debug_saved_count = index
 
 
 def _normalize_label(label: str) -> str:

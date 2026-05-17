@@ -5,7 +5,7 @@
       <uri>x500</uri>
     </include>
     <link name="camera_link">
-      <pose relative_to="base_link">0.12 0 0.10 0 0.6109 0</pose>
+      <pose relative_to="base_link">0.12 0 0.10 0 0.35 0</pose>
       <inertial>
         <pose>0.03 0.03 0.03 0 0 0</pose>
         <mass>0.050</mass>
@@ -56,7 +56,7 @@
     <joint name="CameraJoint" type="fixed">
       <parent>base_link</parent>
       <child>camera_link</child>
-      <pose relative_to="base_link">0.12 0 0 0 0.6109 0</pose>
+      <pose relative_to="base_link">0.12 0 0 0 0.35 0</pose>
     </joint>
     <link name="lidar_link">
       <pose relative_to="base_link">0.12 0 0.26 0 0 0</pose>

@@ -155,7 +155,12 @@ class OffboardCommanderNode(Node):
         msg.velocity = [nan, nan, nan]
         msg.acceleration = [nan, nan, nan]
         msg.jerk = [nan, nan, nan]
-        msg.yaw = float(data.get("yaw_ned_rad", self._state.heading_ned_rad))
+        if "yaw_ned_rad" in data:
+            msg.yaw = float(data["yaw_ned_rad"])
+        elif "yaw_rate_rad_s" in data:
+            msg.yaw = nan
+        else:
+            msg.yaw = self._state.heading_ned_rad
         msg.yawspeed = float(data.get("yaw_rate_rad_s", nan))
 
         if data.get("type", "position") == "velocity":
