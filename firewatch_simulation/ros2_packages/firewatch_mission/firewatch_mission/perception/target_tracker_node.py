@@ -7,9 +7,9 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
-from firewatch_mission.common.frames import wrap_pi
 from firewatch_mission.common.geometry import horizontal_image_angle
 from firewatch_mission.common.geometry import image_error
+from firewatch_mission.common.geometry import image_error_to_ned_bearing
 from firewatch_mission.msg_like.types import FireLock
 from firewatch_mission.msg_like.types import OverheadAlignment
 from firewatch_mission.msg_like.types import decode_std
@@ -32,6 +32,10 @@ class TargetTrackerNode(Node):
         self.declare_parameter("smoke_edge_reject_fraction", 0.08)
         self.declare_parameter("smoke_min_bottom_fraction", 0.05)
         self.declare_parameter("smoke_min_area_fraction", 0.002)
+        self.declare_parameter("fire_edge_reject_fraction", 0.08)
+        self.declare_parameter("fire_min_confidence", 0.20)
+        self.declare_parameter("fire_min_height_fraction", 0.10)
+        self.declare_parameter("fire_min_area_fraction", 0.0015)
         self.declare_parameter("max_detection_age_s", 1.5)
         self.declare_parameter("overhead_error_threshold", 0.18)
         self.declare_parameter("overhead_hold_s", 1.2)
@@ -61,6 +65,9 @@ class TargetTrackerNode(Node):
     def _detections_callback(self, msg: String) -> None:
         now_s = self.get_clock().now().nanoseconds / 1e9
         data = detections_from_dict(decode_std(msg))
+        request_id = int(data.request_id)
+        frame_heading_ned = float(data.requested_heading_ned_rad)
+        camera_mode = data.camera_mode.upper()
         smoke = best_by_label(data.detections, "smoke")
         fire = best_by_label(data.detections, "fire")
         self._maybe_log_diagnostic(now_s, len(data.detections), smoke is not None, fire is not None, data.inference_ms)
@@ -73,12 +80,18 @@ class TargetTrackerNode(Node):
             min_area_fraction=float(self.get_parameter("smoke_min_area_fraction").value),
         )
         if smoke_candidate is not None:
+            hfov_rad = math.radians(float(self.get_parameter("camera_hfov_deg").value))
             angle = horizontal_image_angle(
                 smoke_candidate.image_error_x,
-                math.radians(float(self.get_parameter("camera_hfov_deg").value)),
+                hfov_rad,
+            )
+            measured_bearing = image_error_to_ned_bearing(
+                frame_heading_ned,
+                smoke_candidate.image_error_x,
+                hfov_rad,
             )
             estimate = self._smoke_stabilizer.update(
-                measured_bearing_rad=wrap_pi(self._vehicle_heading_ned - angle),
+                measured_bearing_rad=measured_bearing,
                 confidence=smoke_candidate.detection.confidence,
                 image_error_x=smoke_candidate.image_error_x,
                 score=smoke_candidate.score,
@@ -96,10 +109,14 @@ class TargetTrackerNode(Node):
                         "spread_deg": math.degrees(estimate.spread_rad) if math.isfinite(estimate.spread_rad) else 999.0,
                         "action": estimate.action,
                         "score": estimate.score,
+                        "camera_angle_rad": angle,
+                        "vehicle_heading_ned_rad": frame_heading_ned,
+                        "measured_bearing_ned_rad": measured_bearing,
                         "bottom_fraction": smoke_candidate.bottom_fraction,
                         "area_fraction": smoke_candidate.area_fraction,
                         "raw_smoke_count": smoke_count,
                         "accepted_candidate": True,
+                        "request_id": request_id,
                     }
                 )
             )
@@ -120,13 +137,33 @@ class TargetTrackerNode(Node):
                         "area_fraction": 0.0,
                         "raw_smoke_count": smoke_count,
                         "accepted_candidate": False,
+                        "request_id": request_id,
                     }
                 )
             )
 
         if fire is None:
-            self._fire_pub.publish(encode_std(FireLock(False, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0.0, False, float("inf"))))
-            self._publish_overhead(False, 0.0, 0.0, False, now_s)
+            self._fire_pub.publish(
+                encode_std(
+                    {
+                        **FireLock(False, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0.0, False, float("inf")).__dict__,
+                        "request_id": request_id,
+                        "camera_mode": camera_mode,
+                        "context": data.context,
+                    }
+                )
+            )
+            if camera_mode == "LOOK_DOWN" and smoke_candidate is not None:
+                self._publish_overhead(
+                    True,
+                    smoke_candidate.image_error_x,
+                    smoke_candidate.image_error_y,
+                    True,
+                    now_s,
+                    source_label="smoke",
+                )
+            else:
+                self._publish_overhead(False, 0.0, 0.0, False, now_s)
             return
 
         x1, y1, x2, y2 = fire.bbox_xyxy
@@ -134,9 +171,23 @@ class TargetTrackerNode(Node):
         cy = (y1 + y2) / 2.0
         err_x = image_error(cx, fire.image_width)
         err_y = image_error(cy, fire.image_height)
+        hfov_rad = math.radians(float(self.get_parameter("camera_hfov_deg").value))
+        measured_bearing = image_error_to_ned_bearing(frame_heading_ned, err_x, hfov_rad)
+        width = max(1.0, float(fire.image_width))
+        height = max(1.0, float(fire.image_height))
+        edge = float(self.get_parameter("fire_edge_reject_fraction").value)
+        height_fraction = max(0.0, y2 - y1) / height
+        area_fraction = max(0.0, x2 - x1) * max(0.0, y2 - y1) / (width * height)
         base_visible = y2 >= 0.55 * fire.image_height
+        quality_valid = (
+            fire.confidence >= float(self.get_parameter("fire_min_confidence").value)
+            and x1 >= edge * width
+            and x2 <= (1.0 - edge) * width
+            and height_fraction >= float(self.get_parameter("fire_min_height_fraction").value)
+            and area_fraction >= float(self.get_parameter("fire_min_area_fraction").value)
+        )
         lock = FireLock(
-            valid=max(0.0, now_s - fire.stamp) <= float(self.get_parameter("max_detection_age_s").value),
+            valid=quality_valid and max(0.0, now_s - fire.stamp) <= float(self.get_parameter("max_detection_age_s").value),
             confidence=fire.confidence,
             bbox_center_x=cx,
             bbox_center_y=cy,
@@ -148,10 +199,37 @@ class TargetTrackerNode(Node):
             fire_base_visible=base_visible,
             age_s=max(0.0, now_s - fire.stamp),
         )
-        self._fire_pub.publish(encode_std(lock))
-        self._publish_overhead(lock.valid, err_x, err_y, base_visible, now_s)
+        self._fire_pub.publish(
+            encode_std(
+                {
+                    **lock.__dict__,
+                    "request_id": request_id,
+                    "camera_mode": camera_mode,
+                    "context": data.context,
+                    "height_fraction": height_fraction,
+                    "area_fraction": area_fraction,
+                    "quality_valid": quality_valid,
+                    "vehicle_heading_ned_rad": frame_heading_ned,
+                    "measured_bearing_ned_rad": measured_bearing,
+                    "bearing_ned_rad": measured_bearing,
+                }
+            )
+        )
+        if camera_mode == "LOOK_DOWN":
+            self._publish_overhead(lock.valid, err_x, err_y, True, now_s, source_label="fire")
+        else:
+            self._publish_overhead(False, err_x, err_y, False, now_s)
 
-    def _publish_overhead(self, valid: bool, err_x: float, err_y: float, base_visible: bool, now_s: float) -> None:
+    def _publish_overhead(
+        self,
+        valid: bool,
+        err_x: float,
+        err_y: float,
+        base_visible: bool,
+        now_s: float,
+        *,
+        source_label: str = "",
+    ) -> None:
         threshold = float(self.get_parameter("overhead_error_threshold").value)
         stable_condition = valid and base_visible and abs(err_x) <= threshold and abs(err_y) <= threshold
         if stable_condition:
@@ -163,13 +241,16 @@ class TargetTrackerNode(Node):
             stable_s = 0.0
         self._overhead_pub.publish(
             encode_std(
-                OverheadAlignment(
-                    valid=stable_s >= float(self.get_parameter("overhead_hold_s").value),
-                    image_error_x=err_x,
-                    image_error_y=err_y,
-                    fire_base_visible=base_visible,
-                    stable_s=stable_s,
-                )
+                {
+                    **OverheadAlignment(
+                        valid=stable_s >= float(self.get_parameter("overhead_hold_s").value),
+                        image_error_x=err_x,
+                        image_error_y=err_y,
+                        fire_base_visible=base_visible,
+                        stable_s=stable_s,
+                    ).__dict__,
+                    "source_label": source_label,
+                }
             )
         )
 

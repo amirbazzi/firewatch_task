@@ -1,9 +1,9 @@
 firewatch_detector:
   ros__parameters:
-    image_size: 416
-    max_fps: 3.0
+    image_size: 320
+    max_fps: 0.5
     confidence_smoke: 0.04
-    confidence_fire: 0.25
+    confidence_fire: 0.12
     iou: 0.45
     device: cpu
     model_id: LK-ROBOTICS/nxp-sf-yolo11n-balanced
@@ -11,3 +11,7 @@ firewatch_detector:
     debug_save_dir: ""
     debug_save_interval_s: 1.0
     debug_save_max_images: 0
+    torch_num_threads: 1
+    opencv_num_threads: 1
+    camera_topic: /firewatch/camera/image_raw
+    camera_subscription: one_shot

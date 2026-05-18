@@ -12,7 +12,9 @@ from firewatch_mission.msg_like.types import Detection
 class SmokeBearingCandidate:
     detection: Detection
     center_x: float
+    center_y: float
     image_error_x: float
+    image_error_y: float
     bottom_fraction: float
     area_fraction: float
     score: float
@@ -168,6 +170,7 @@ def select_smoke_bearing_candidate(
         if box_w < 3.0 or box_h < 3.0:
             continue
         center_x = 0.5 * (x1 + x2)
+        center_y = 0.5 * (y1 + y2)
         center_fraction = center_x / width
         if center_fraction < edge or center_fraction > 1.0 - edge:
             continue
@@ -178,6 +181,7 @@ def select_smoke_bearing_candidate(
         if area_fraction < min_area:
             continue
         image_error_x = (center_x - 0.5 * width) / (0.5 * width)
+        image_error_y = (center_y - 0.5 * height) / (0.5 * height)
         centrality = 1.0 - min(1.0, abs(image_error_x))
         area_term = min(1.0, area_fraction * 18.0)
         score = (
@@ -190,7 +194,9 @@ def select_smoke_bearing_candidate(
             SmokeBearingCandidate(
                 detection=detection,
                 center_x=center_x,
+                center_y=center_y,
                 image_error_x=image_error_x,
+                image_error_y=image_error_y,
                 bottom_fraction=bottom_fraction,
                 area_fraction=area_fraction,
                 score=score,

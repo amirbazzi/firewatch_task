@@ -14,6 +14,7 @@ class Detection:
     image_width: int
     image_height: int
     stamp: float
+    request_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,10 @@ class DetectionArray:
     image_height: int
     stamp: float
     inference_ms: float = 0.0
+    request_id: int = 0
+    requested_heading_ned_rad: float = 0.0
+    camera_mode: str = "FORWARD"
+    context: str = ""
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,7 @@ class VehicleState:
     vz_ned: float
     heading_ned_rad: float
     stamp: float
+    feedback_age_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -136,6 +142,7 @@ def detections_from_dict(data: dict[str, Any]) -> DetectionArray:
             image_width=int(item["image_width"]),
             image_height=int(item["image_height"]),
             stamp=float(item["stamp"]),
+            request_id=int(item.get("request_id", data.get("request_id", 0))),
         )
         for item in data.get("detections", [])
     )
@@ -145,6 +152,10 @@ def detections_from_dict(data: dict[str, Any]) -> DetectionArray:
         image_height=int(data.get("image_height", 0)),
         stamp=float(data.get("stamp", 0.0)),
         inference_ms=float(data.get("inference_ms", 0.0)),
+        request_id=int(data.get("request_id", 0)),
+        requested_heading_ned_rad=float(data.get("requested_heading_ned_rad", 0.0)),
+        camera_mode=str(data.get("camera_mode", "FORWARD")),
+        context=str(data.get("context", "")),
     )
 
 

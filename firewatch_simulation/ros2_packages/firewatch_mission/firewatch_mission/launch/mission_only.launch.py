@@ -9,14 +9,26 @@ def generate_launch_description():
     share = get_package_share_directory("firewatch_mission")
     mission_config = os.path.join(share, "config", "mission.yaml")
     detector_config = os.path.join(share, "config", "detector.yaml")
+    detector_python = os.environ.get(
+        "FIREWATCH_DETECTOR_PYTHON",
+        "/home/adamhaz/ws_px4_ros2/.venv-firewatch/bin/python",
+    )
+    detector_prefix = f"{detector_python} " if os.path.exists(detector_python) else ""
     return LaunchDescription(
         [
             Node(package="firewatch_mission", executable="firewatch_offboard_commander", output="screen"),
-            Node(package="firewatch_mission", executable="firewatch_detector", parameters=[detector_config], output="screen"),
+            Node(package="firewatch_mission", executable="firewatch_mission_manager", parameters=[mission_config], output="screen"),
+            Node(
+                package="firewatch_mission",
+                executable="firewatch_detector",
+                parameters=[detector_config],
+                output="screen",
+                prefix=detector_prefix,
+            ),
             Node(package="firewatch_mission", executable="firewatch_target_tracker", parameters=[mission_config], output="screen"),
             Node(package="firewatch_mission", executable="firewatch_obstacle_avoidance", parameters=[mission_config], output="screen"),
-            Node(package="firewatch_mission", executable="firewatch_gimbal_controller", output="screen"),
+            Node(package="firewatch_mission", executable="firewatch_gazebo_bearing_visualizer", parameters=[mission_config], output="screen"),
+            Node(package="firewatch_mission", executable="firewatch_gimbal_controller", parameters=[mission_config], output="screen"),
             Node(package="firewatch_mission", executable="firewatch_suppression", parameters=[mission_config], output="screen"),
-            Node(package="firewatch_mission", executable="firewatch_mission_manager", parameters=[mission_config], output="screen"),
         ]
     )

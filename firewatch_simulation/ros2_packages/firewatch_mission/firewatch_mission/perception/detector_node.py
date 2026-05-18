@@ -7,6 +7,11 @@ import sys
 import threading
 from time import perf_counter
 
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+
 import cv2
 import numpy as np
 import rclpy
@@ -14,9 +19,11 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
+from std_msgs.msg import String
 
 from firewatch_mission.msg_like.types import Detection
 from firewatch_mission.msg_like.types import DetectionArray
+from firewatch_mission.msg_like.types import decode_std
 from firewatch_mission.msg_like.types import encode_std
 
 
@@ -34,10 +41,16 @@ class DetectorNode(Node):
         self.declare_parameter("debug_save_dir", "")
         self.declare_parameter("debug_save_interval_s", 1.0)
         self.declare_parameter("debug_save_max_images", 0)
+        self.declare_parameter("torch_num_threads", 1)
+        self.declare_parameter("opencv_num_threads", 1)
+        self.declare_parameter("camera_topic", "/firewatch/camera/image_raw")
+        self.declare_parameter("camera_subscription", "one_shot")
 
+        cv2.setNumThreads(max(0, int(self.get_parameter("opencv_num_threads").value)))
         _ensure_detector_import_path()
         from firewatch_yolo.model import FireDetector
 
+        _set_torch_threads(int(self.get_parameter("torch_num_threads").value))
         model_path_param = str(self.get_parameter("model_path").value)
         self._detector = FireDetector(
             model_id=str(self.get_parameter("model_id").value),
@@ -60,32 +73,86 @@ class DetectorNode(Node):
         self._last_debug_save_s = -1.0
         self._debug_saved_count = 0
         self._min_interval_s = 1.0 / max(0.1, float(self.get_parameter("max_fps").value))
+        self._pending_request: dict[str, float | int] | None = None
+        self._image_subscription = None
         self._pub = self.create_publisher(type(encode_std({})), "/firewatch/perception/detections", 10)
-        self.create_subscription(
-            Image,
-            "/firewatch/camera/image_raw",
-            self._image_callback,
-            qos_profile_sensor_data,
-        )
+        if self._persistent_camera_subscription:
+            self._open_image_subscription()
+        self.create_subscription(String, "/firewatch/perception/detect_once", self._detect_once_callback, 10)
         self.get_logger().info(
             "Detector ready: "
             f"model={self._detector.model_path}, device={self._detector.device}, "
-            f"imgsz={self._detector.image_size}, max_fps={1.0 / self._min_interval_s:.1f}"
+            f"imgsz={self._detector.image_size}, max_fps={1.0 / self._min_interval_s:.1f}, "
+            f"camera_subscription={self.get_parameter('camera_subscription').value}"
         )
+
+    @property
+    def _persistent_camera_subscription(self) -> bool:
+        return str(self.get_parameter("camera_subscription").value).strip().lower() == "persistent"
+
+    def _detect_once_callback(self, msg: String) -> None:
+        data = decode_std(msg)
+        if not bool(data.get("detect", True)):
+            return
+        now_s = self.get_clock().now().nanoseconds / 1e9
+        if now_s - self._last_started_s < self._min_interval_s:
+            return
+        with self._lock:
+            if self._busy or self._pending_request is not None:
+                return
+            self._pending_request = {
+                "request_id": int(data.get("request_id", 0)),
+                "requested_heading_ned_rad": float(data.get("requested_heading_ned_rad", 0.0)),
+                "camera_mode": str(data.get("camera_mode", "FORWARD")),
+                "context": str(data.get("context", "")),
+            }
+            self._open_image_subscription()
 
     def _image_callback(self, msg: Image) -> None:
         now_s = self.get_clock().now().nanoseconds / 1e9
         with self._lock:
             self._frames_seen += 1
-            if self._busy or now_s - self._last_started_s < self._min_interval_s:
+            if self._busy or self._pending_request is None or now_s - self._last_started_s < self._min_interval_s:
                 return
+            pending_request = self._pending_request
+            self._pending_request = None
             frame = self._image_to_bgr(msg)
             if frame is None:
+                self._pending_request = pending_request
                 return
+            if not self._persistent_camera_subscription:
+                self._close_image_subscription()
             self._busy = True
             self._last_started_s = now_s
             self._frames_started += 1
-        threading.Thread(target=self._run_detector, args=(frame, now_s), daemon=True).start()
+            request_id = int(pending_request.get("request_id", 0))
+            requested_heading_ned_rad = float(pending_request.get("requested_heading_ned_rad", 0.0))
+            camera_mode = str(pending_request.get("camera_mode", "FORWARD"))
+            context = str(pending_request.get("context", ""))
+        threading.Thread(
+            target=self._run_detector,
+            args=(frame, now_s, request_id, requested_heading_ned_rad, camera_mode, context),
+            daemon=True,
+        ).start()
+
+    def _open_image_subscription(self) -> None:
+        if self._image_subscription is not None:
+            return
+        self._image_subscription = self.create_subscription(
+            Image,
+            str(self.get_parameter("camera_topic").value),
+            self._image_callback,
+            qos_profile_sensor_data,
+        )
+        if not self._persistent_camera_subscription:
+            self.get_logger().info("Detector camera subscription opened for one frame.")
+
+    def _close_image_subscription(self) -> None:
+        if self._image_subscription is None:
+            return
+        subscription = self._image_subscription
+        self._image_subscription = None
+        self.destroy_subscription(subscription)
 
     def _image_to_bgr(self, msg: Image) -> np.ndarray | None:
         if msg.height <= 0 or msg.width <= 0:
@@ -107,7 +174,15 @@ class DetectorNode(Node):
             return cv2.cvtColor(arr, cv2.COLOR_BGRA2BGR)
         return arr
 
-    def _run_detector(self, frame_bgr: np.ndarray, stamp_s: float) -> None:
+    def _run_detector(
+        self,
+        frame_bgr: np.ndarray,
+        stamp_s: float,
+        request_id: int,
+        requested_heading_ned_rad: float,
+        camera_mode: str,
+        context: str,
+    ) -> None:
         started = perf_counter()
         try:
             prediction = self._detector.predict(frame_bgr)
@@ -128,6 +203,7 @@ class DetectorNode(Node):
                         image_width=width,
                         image_height=height,
                         stamp=stamp_s,
+                        request_id=request_id,
                     )
                 )
             self._pub.publish(
@@ -138,6 +214,10 @@ class DetectorNode(Node):
                         image_height=frame_bgr.shape[0],
                         stamp=stamp_s,
                         inference_ms=(perf_counter() - started) * 1000.0,
+                        request_id=request_id,
+                        requested_heading_ned_rad=requested_heading_ned_rad,
+                        camera_mode=camera_mode,
+                        context=context,
                     )
                 )
             )
@@ -272,6 +352,18 @@ def _editable_paths(site_packages: Path, package_name: str) -> list[Path]:
         except OSError:
             continue
     return paths
+
+
+def _set_torch_threads(num_threads: int) -> None:
+    if num_threads <= 0:
+        return
+    try:
+        import torch
+
+        torch.set_num_threads(num_threads)
+        torch.set_num_interop_threads(max(1, min(2, num_threads)))
+    except Exception:
+        return
 
 
 def main(args=None) -> None:

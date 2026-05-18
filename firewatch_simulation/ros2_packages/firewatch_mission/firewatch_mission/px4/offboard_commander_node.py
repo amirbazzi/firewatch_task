@@ -21,7 +21,6 @@ from px4_msgs.msg import VehicleStatus
 
 from firewatch_mission.common.frames import enu_position_to_ned
 from firewatch_mission.common.frames import enu_velocity_to_ned
-from firewatch_mission.common.frames import enu_yaw_to_ned
 from firewatch_mission.msg_like.types import VehicleState
 from firewatch_mission.msg_like.types import decode_std
 from firewatch_mission.msg_like.types import encode_std
@@ -35,6 +34,8 @@ class OffboardCommanderNode(Node):
         super().__init__("firewatch_offboard_commander")
         self.declare_parameter("heartbeat_hz", 20.0)
         self.declare_parameter("command_retry_s", 2.0)
+        self.declare_parameter("px4_feedback_timeout_s", 5.0)
+        self.declare_parameter("velocity_command_timeout_s", 0.75)
         self.declare_parameter("target_system", 1)
         self.declare_parameter("target_component", 1)
 
@@ -43,10 +44,14 @@ class OffboardCommanderNode(Node):
         self._last_arm_command_s = -1.0
         self._last_offboard_command_s = -1.0
         self._last_land_command_s = -1.0
+        self._last_position_update_s = -1.0
+        self._last_feedback_stale_log_s = -1.0
         self._logged_offboard_retry = False
         self._logged_arm_retry = False
         self._want_arm = False
         self._want_land = False
+        self._last_setpoint_s = -1.0
+        self._last_velocity_s = -1.0
         self._current_setpoint: dict[str, Any] = {
             "type": "position",
             "frame": "relative_ned",
@@ -97,6 +102,7 @@ class OffboardCommanderNode(Node):
         self.get_logger().info("FireWatch offboard commander ready.")
 
     def _local_position_callback(self, msg: VehicleLocalPosition) -> None:
+        self._last_position_update_s = self.get_clock().now().nanoseconds / 1e9
         self._state.valid_position = bool(msg.xy_valid and msg.z_valid)
         self._state.x_ned = float(msg.x)
         self._state.y_ned = float(msg.y)
@@ -118,9 +124,11 @@ class OffboardCommanderNode(Node):
 
     def _setpoint_callback(self, msg: String) -> None:
         self._current_setpoint = decode_std(msg)
+        self._last_setpoint_s = self.get_clock().now().nanoseconds / 1e9
 
     def _velocity_callback(self, msg: String) -> None:
         self._current_setpoint = decode_std(msg)
+        self._last_velocity_s = self.get_clock().now().nanoseconds / 1e9
 
     def _arm_callback(self, msg: String) -> None:
         data = decode_std(msg)
@@ -141,13 +149,13 @@ class OffboardCommanderNode(Node):
     def _publish_offboard_control_mode(self) -> None:
         msg = OffboardControlMode()
         msg.timestamp = self._timestamp_us()
-        setpoint_type = self._current_setpoint.get("type", "position")
+        setpoint_type = self._active_setpoint().get("type", "position")
         msg.position = setpoint_type == "position"
         msg.velocity = setpoint_type == "velocity"
         self._offboard_pub.publish(msg)
 
     def _publish_setpoint(self) -> None:
-        data = self._current_setpoint
+        data = self._active_setpoint()
         msg = TrajectorySetpoint()
         msg.timestamp = self._timestamp_us()
         nan = math.nan
@@ -175,6 +183,20 @@ class OffboardCommanderNode(Node):
             msg.position = [x, y, z]
         self._setpoint_pub.publish(msg)
 
+    def _active_setpoint(self) -> dict[str, Any]:
+        if self._current_setpoint.get("type", "position") != "velocity":
+            return self._current_setpoint
+        now_s = self.get_clock().now().nanoseconds / 1e9
+        timeout_s = float(self.get_parameter("velocity_command_timeout_s").value)
+        if self._last_velocity_s >= 0.0 and now_s - self._last_velocity_s <= timeout_s:
+            return self._current_setpoint
+        return {
+            "type": "position",
+            "frame": "ned",
+            "position": [self._state.x_ned, self._state.y_ned, self._state.z_ned],
+            "yaw_ned_rad": self._state.heading_ned_rad,
+        }
+
     def _vector_to_ned(self, values: object, frame: object) -> tuple[float, float, float]:
         vector = list(values) if isinstance(values, (list, tuple)) else [0.0, 0.0, 0.0]
         while len(vector) < 3:
@@ -196,10 +218,20 @@ class OffboardCommanderNode(Node):
         return x, y, z
 
     def _publish_vehicle_state(self, now_s: float) -> None:
+        feedback_age_s = (
+            now_s - self._last_position_update_s if self._last_position_update_s >= 0.0 else math.inf
+        )
+        feedback_fresh = feedback_age_s <= float(self.get_parameter("px4_feedback_timeout_s").value)
+        if not feedback_fresh and now_s - self._last_feedback_stale_log_s > 2.0:
+            self._last_feedback_stale_log_s = now_s
+            self.get_logger().warn(
+                "PX4 local-position feedback is stale; restart MicroXRCEAgent/PX4 if this persists "
+                f"(age_s={feedback_age_s:.1f})."
+            )
         self._vehicle_state_pub.publish(
             encode_std(
                 VehicleState(
-                    valid=self._state.valid_position,
+                    valid=self._state.valid_position and feedback_fresh,
                     armed=self._state.armed,
                     nav_offboard=self._state.nav_offboard,
                     landed=self._state.landed,
@@ -212,6 +244,7 @@ class OffboardCommanderNode(Node):
                     vz_ned=self._state.vz_ned,
                     heading_ned_rad=self._state.heading_ned_rad,
                     stamp=now_s,
+                    feedback_age_s=feedback_age_s,
                 )
             )
         )

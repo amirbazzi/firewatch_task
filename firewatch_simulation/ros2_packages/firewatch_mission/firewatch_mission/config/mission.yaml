@@ -1,30 +1,103 @@
 firewatch_mission_manager:
   ros__parameters:
-    search_altitude_m: 6.75
-    smoke_follow_speed_m_s: 0.9
+    search_altitude_m: 4.75
+    smoke_follow_speed_m_s: 0.25
     visual_servo_speed_scale: 1.0
     search_yaw_rate_rad_s: 0.18
+    search_step_deg: 5.0
+    search_step_settle_s: 1.4
+    search_heading_tolerance_deg: 3.0
+    smoke_center_error_threshold: 0.06
+    smoke_center_hold_s: 0.5
+    smoke_center_max_correction_deg: 12.0
+    smoke_recovery_step_deg: 3.0
+    smoke_recovery_timeout_s: 10.0
+    smoke_detection_max_age_s: 1.5
+    detector_request_interval_s: 2.5
+    camera_hfov_deg: 90.0
     airborne_altitude_fraction: 0.85
     smoke_memory_s: 22.0
-    smoke_bearing_update_alpha: 0.12
-    smoke_bearing_update_gate_deg: 18.0
+    smoke_bearing_update_alpha: 0.35
+    smoke_bearing_update_gate_deg: 45.0
+    smoke_source_estimate_min_observations: 4
+    smoke_source_estimate_min_baseline_m: 2.0
+    smoke_source_estimate_min_bearing_span_deg: 10.0
+    smoke_source_estimate_min_current_distance_m: 8.0
+    smoke_source_estimate_max_residual_m: 4.0
+    smoke_source_estimate_max_observations: 24
     smoke_confirm_count: 2
     smoke_confirm_window_s: 12.0
+    smoke_source_direct_clearance_m: 12.0
+    smoke_source_bottom_fraction: 0.45
+    smoke_source_area_fraction: 0.018
+    smoke_source_hold_s: 1.0
     fire_confirm_count: 2
-    fire_confirm_window_s: 3.0
+    fire_confirm_window_s: 8.0
+    fire_search_fallback_count: 2
+    fire_search_fallback_window_s: 30.0
+    fire_memory_s: 6.0
+    fire_detection_max_age_s: 1.5
     fire_center_error_threshold: 0.22
+    fire_center_max_correction_deg: 8.0
+    fire_visual_servo_min_bottom_fraction: 0.45
+    fire_release_min_height_fraction: 0.45
+    fire_release_min_bottom_fraction: 0.88
     hover_hold_s: 1.2
     payload_release_timeout_s: 8.0
     complete_land_timeout_s: 8.0
 
 firewatch_obstacle_avoidance:
   ros__parameters:
-    clear_distance_m: 5.4
-    release_distance_m: 6.2
-    direct_path_clearance_m: 3.6
-    min_safe_clearance_m: 2.4
     command_hz: 8.0
-    default_altitude_m: 6.75
+    default_altitude_m: 4.75
+    lidar_positive_angle_is_left: true
+    max_body_angle_deg: 180.0
+    vehicle_radius_m: 0.45
+    clearance_margin_m: 0.55
+    local_goal_distance_m: 16.0
+    replan_distance_m: 3.5
+    plan_hold_s: 0.8
+    grid_resolution_m: 0.30
+    grid_horizon_m: 22.0
+    grid_half_width_m: 18.0
+    waypoint_tolerance_m: 0.45
+    path_lookahead_m: 1.0
+    path_follow_speed_m_s: 0.6
+    frontier_progress_weight: 1.0
+    frontier_lateral_weight: 0.35
+    frontier_clearance_weight: 0.25
+    passage_min_depth_m: 5.0
+    passage_extra_clearance_m: 0.4
+    passage_max_goal_error_deg: 120.0
+    passage_range_jump_m: 1.0
+    passage_crossing_margin_m: 2.0
+    passage_max_angular_width_deg: 150.0
+    centerline_cross_track_gain: 0.45
+    replan_bearing_change_deg: 12.0
+    course_line_correction_activation_m: 1.5
+    course_line_correction_lookahead_m: 5.0
+    course_line_correction_max_deg: 75.0
+    minimum_dominant_progress_m: 0.25
+
+firewatch_gimbal_controller:
+  ros__parameters:
+    pitch_topic: /model/x500_gimbal_0/command/gimbal_pitch
+    search_smoke_pitch_rad: 0.0
+    track_smoke_pitch_rad: 0.0
+    follow_smoke_pitch_rad: 0.65
+    track_fire_pitch_rad: 0.65
+    look_down_pitch_rad: 1.5708
+    command_hz: 5.0
+
+firewatch_gazebo_bearing_visualizer:
+  ros__parameters:
+    world_name: firewatch
+    enabled: true
+    update_hz: 4.0
+    visual_z_offset_m: 0.6
+    locked_arrow_length_m: 12.0
+    lidar_arrow_length_m: 8.0
+    arrow_radius_m: 0.08
     lidar_positive_angle_is_left: true
 
 firewatch_target_tracker:
@@ -32,12 +105,16 @@ firewatch_target_tracker:
     camera_hfov_deg: 90.0
     smoke_filter_alpha: 0.25
     smoke_gate_deg: 35.0
-    smoke_stability_window_s: 2.0
+    smoke_stability_window_s: 12.0
     smoke_stability_min_samples: 2
     smoke_stability_max_spread_deg: 28.0
-    smoke_edge_reject_fraction: 0.02
+    smoke_edge_reject_fraction: 0.10
     smoke_min_bottom_fraction: 0.05
     smoke_min_area_fraction: 0.002
+    fire_edge_reject_fraction: 0.08
+    fire_min_confidence: 0.20
+    fire_min_height_fraction: 0.10
+    fire_min_area_fraction: 0.0015
     max_detection_age_s: 1.5
     overhead_error_threshold: 0.18
     overhead_hold_s: 1.2
@@ -52,3 +129,7 @@ firewatch_suppression:
     payload_powder_burst_length_m: 5.0
     payload_powder_burst_lateral_spread_m: 0.75
     verify_timeout_s: 8.0
+
+firewatch_offboard_commander:
+  ros__parameters:
+    velocity_command_timeout_s: 0.75

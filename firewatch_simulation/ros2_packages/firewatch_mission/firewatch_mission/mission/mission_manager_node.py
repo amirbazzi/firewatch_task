@@ -8,6 +8,9 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 from firewatch_mission.common.frames import wrap_pi
+from firewatch_mission.common.frames import body_to_ned_velocity
+from firewatch_mission.common.geometry import horizontal_image_angle
+from firewatch_mission.common.geometry import image_error_to_ned_bearing
 from firewatch_mission.msg_like.types import decode_std
 from firewatch_mission.msg_like.types import encode_std
 from firewatch_mission.mission.state_machine import MissionState
@@ -27,15 +30,44 @@ class MissionManagerNode(Node):
         self.declare_parameter("smoke_follow_speed_m_s", 0.9)
         self.declare_parameter("visual_servo_speed_scale", 1.0)
         self.declare_parameter("search_yaw_rate_rad_s", 0.35)
+        self.declare_parameter("search_step_deg", 5.0)
+        self.declare_parameter("search_step_settle_s", 0.8)
+        self.declare_parameter("search_heading_tolerance_deg", 3.0)
+        self.declare_parameter("smoke_center_error_threshold", 0.12)
+        self.declare_parameter("smoke_center_hold_s", 0.8)
+        self.declare_parameter("smoke_center_max_correction_deg", 8.0)
+        self.declare_parameter("smoke_recovery_step_deg", 3.0)
+        self.declare_parameter("smoke_recovery_timeout_s", 10.0)
+        self.declare_parameter("smoke_detection_max_age_s", 1.5)
+        self.declare_parameter("detector_request_interval_s", 1.2)
+        self.declare_parameter("camera_hfov_deg", 90.0)
         self.declare_parameter("airborne_altitude_fraction", 0.85)
         self.declare_parameter("smoke_memory_s", 22.0)
         self.declare_parameter("smoke_bearing_update_alpha", 0.12)
         self.declare_parameter("smoke_bearing_update_gate_deg", 18.0)
+        self.declare_parameter("smoke_source_estimate_min_observations", 4)
+        self.declare_parameter("smoke_source_estimate_min_baseline_m", 2.0)
+        self.declare_parameter("smoke_source_estimate_min_bearing_span_deg", 10.0)
+        self.declare_parameter("smoke_source_estimate_min_current_distance_m", 8.0)
+        self.declare_parameter("smoke_source_estimate_max_residual_m", 4.0)
+        self.declare_parameter("smoke_source_estimate_max_observations", 24)
         self.declare_parameter("smoke_confirm_count", 2)
         self.declare_parameter("smoke_confirm_window_s", 12.0)
+        self.declare_parameter("smoke_source_direct_clearance_m", 12.0)
+        self.declare_parameter("smoke_source_bottom_fraction", 0.45)
+        self.declare_parameter("smoke_source_area_fraction", 0.018)
+        self.declare_parameter("smoke_source_hold_s", 1.0)
         self.declare_parameter("fire_confirm_count", 2)
         self.declare_parameter("fire_confirm_window_s", 3.0)
+        self.declare_parameter("fire_search_fallback_count", 2)
+        self.declare_parameter("fire_search_fallback_window_s", 30.0)
+        self.declare_parameter("fire_memory_s", 6.0)
+        self.declare_parameter("fire_detection_max_age_s", 1.5)
         self.declare_parameter("fire_center_error_threshold", 0.22)
+        self.declare_parameter("fire_center_max_correction_deg", 8.0)
+        self.declare_parameter("fire_visual_servo_min_bottom_fraction", 0.70)
+        self.declare_parameter("fire_release_min_height_fraction", 0.45)
+        self.declare_parameter("fire_release_min_bottom_fraction", 0.88)
         self.declare_parameter("hover_hold_s", 1.2)
         self.declare_parameter("payload_release_timeout_s", 8.0)
         self.declare_parameter("complete_land_timeout_s", 8.0)
@@ -46,15 +78,49 @@ class MissionManagerNode(Node):
         self._smoke: dict = {}
         self._last_valid_smoke: dict = {}
         self._last_valid_smoke_s = -1.0
+        self._last_smoke_candidate_s = -1.0
         self._smoke_seen_times: list[float] = []
         self._locked_smoke_bearing_rad: float | None = None
+        self._locked_course_origin_xy_ned: tuple[float, float] | None = None
+        self._locked_course_source = "smoke_centered_heading"
+        self._smoke_source_observations: list[tuple[float, float, float]] = []
+        self._smoke_source_xy_ned: tuple[float, float] | None = None
+        self._last_smoke_source_log_s = -1.0
         self._last_smoke_bearing_reject_log_s = -1.0
+        self._last_fire_bearing_log_s = -1.0
+        self._search_target_yaw_rad: float | None = None
+        self._search_step_settle_started_s = -1.0
+        self._search_direction = 1.0
+        self._position_hold_xy_ned: tuple[float, float] | None = None
+        self._smoke_center_started_s = -1.0
+        self._smoke_recovery_started_s = -1.0
+        self._smoke_acquire_target_yaw_rad: float | None = None
+        self._smoke_acquire_settle_started_s = -1.0
+        self._smoke_recovery_direction = -self._search_direction
+        self._last_smoke_sighting_heading_rad: float | None = None
+        self._smoke_source_started_s = -1.0
+        self._last_smoke_acquire_debug_s = -1.0
+        self._last_detector_request_s = -1.0
+        self._detector_request_id = 0
+        self._active_detection_request_id: int | None = None
+        self._active_detection_context = ""
+        self._active_detection_requested_s = -1.0
+        self._fire_acquire_target_yaw_rad: float | None = None
+        self._fire_acquire_settle_started_s = -1.0
+        self._last_smoke_response_id = 0
+        self._last_fire_response_id = 0
+        self._last_detection_response_s = -1.0
         self._fire: dict = {}
+        self._last_valid_fire: dict = {}
+        self._last_fire_s = -1.0
         self._fire_seen_times: list[float] = []
+        self._fire_search_seen_times: list[float] = []
         self._overhead: dict = {}
         self._payload: dict = {}
         self._payload_requested = False
         self._hover_started_s = -1.0
+        self._last_takeoff_wait_log_s = -1.0
+        self._avoidance: dict = {}
 
         self._arm_pub = self.create_publisher(String, "/firewatch/vehicle/arm", 10)
         self._land_pub = self.create_publisher(String, "/firewatch/vehicle/land", 10)
@@ -63,12 +129,14 @@ class MissionManagerNode(Node):
         self._bearing_pub = self.create_publisher(String, "/firewatch/nav/desired_bearing", 10)
         self._gimbal_pub = self.create_publisher(String, "/firewatch/gimbal/request", 10)
         self._payload_pub = self.create_publisher(String, "/firewatch/payload/release_request", 10)
+        self._detector_request_pub = self.create_publisher(String, "/firewatch/perception/detect_once", 10)
         self._state_pub = self.create_publisher(String, "/firewatch/mission/state", 10)
 
         self.create_subscription(String, "/firewatch/vehicle/state", self._vehicle_callback, 10)
         self.create_subscription(String, "/firewatch/target/smoke_bearing", self._smoke_callback, 10)
         self.create_subscription(String, "/firewatch/target/fire_lock", self._fire_callback, 10)
         self.create_subscription(String, "/firewatch/target/overhead_alignment", self._overhead_callback, 10)
+        self.create_subscription(String, "/firewatch/nav/avoidance_status", self._avoidance_callback, 10)
         self.create_subscription(String, "/firewatch/payload/status", self._payload_callback, 10)
         self.create_timer(0.1, self._timer_callback)
         self.get_logger().info("Modular FireWatch mission manager ready.")
@@ -77,10 +145,16 @@ class MissionManagerNode(Node):
         self._vehicle = decode_std(msg)
 
     def _smoke_callback(self, msg: String) -> None:
-        self._smoke = decode_std(msg)
+        data = decode_std(msg)
+        if not self._accept_detection_response(data, kind="smoke"):
+            return
+        self._smoke = data
+        if bool(self._smoke.get("accepted_candidate", False)):
+            self._last_smoke_candidate_s = self._now_s()
         if bool(self._smoke.get("valid", False)):
             self._last_valid_smoke = dict(self._smoke)
             self._last_valid_smoke_s = self._now_s()
+            self._update_smoke_source_estimate(self._smoke)
             self._smoke_seen_times.append(self._last_valid_smoke_s)
             self._trim_seen_times(
                 self._smoke_seen_times,
@@ -88,16 +162,29 @@ class MissionManagerNode(Node):
             )
 
     def _fire_callback(self, msg: String) -> None:
-        self._fire = decode_std(msg)
+        data = decode_std(msg)
+        if not self._accept_detection_response(data, kind="fire"):
+            return
+        self._fire = data
         if bool(self._fire.get("valid", False)):
-            self._fire_seen_times.append(self._now_s())
+            self._last_fire_s = self._now_s()
+            self._last_valid_fire = dict(self._fire)
+            self._fire_seen_times.append(self._last_fire_s)
+            self._fire_search_seen_times.append(self._last_fire_s)
             self._trim_seen_times(
                 self._fire_seen_times,
                 float(self.get_parameter("fire_confirm_window_s").value),
             )
+            self._trim_seen_times(
+                self._fire_search_seen_times,
+                float(self.get_parameter("fire_search_fallback_window_s").value),
+            )
 
     def _overhead_callback(self, msg: String) -> None:
         self._overhead = decode_std(msg)
+
+    def _avoidance_callback(self, msg: String) -> None:
+        self._avoidance = decode_std(msg)
 
     def _payload_callback(self, msg: String) -> None:
         self._payload = decode_std(msg)
@@ -110,6 +197,8 @@ class MissionManagerNode(Node):
             self._takeoff_step()
         elif self._state == MissionState.SEARCH_SMOKE:
             self._search_smoke_step()
+        elif self._state == MissionState.ACQUIRE_SMOKE:
+            self._acquire_smoke_step()
         elif self._state == MissionState.FOLLOW_SMOKE_BEARING:
             self._follow_smoke_step()
         elif self._state == MissionState.ACQUIRE_FIRE:
@@ -139,40 +228,224 @@ class MissionManagerNode(Node):
             )
         )
         z_ned = float(self._vehicle.get("z_ned", 0.0))
-        if bool(self._vehicle.get("armed", False)) and -z_ned >= altitude * float(self.get_parameter("airborne_altitude_fraction").value):
+        reached_altitude = -z_ned >= altitude * float(self.get_parameter("airborne_altitude_fraction").value)
+        if bool(self._vehicle.get("armed", False)) and reached_altitude:
             self._transition(MissionState.SEARCH_SMOKE)
+            return
+        if not bool(self._vehicle.get("valid", False)):
+            self._log_takeoff_wait("waiting for fresh PX4 local-position feedback")
 
     def _search_smoke_step(self) -> None:
         self._gimbal_pub.publish(encode_std({"mode": "SEARCH_SMOKE"}))
         self._bearing_pub.publish(encode_std({"valid": False}))
-        self._velocity_pub.publish(
-            encode_std(
-                {
-                    "type": "velocity",
-                    "frame": "ned",
-                    "velocity": [0.0, 0.0, 0.0],
-                    "altitude_m": float(self.get_parameter("search_altitude_m").value),
-                    "yaw_rate_rad_s": float(self.get_parameter("search_yaw_rate_rad_s").value),
-                }
+
+        now_s = self._now_s()
+        if self._search_target_yaw_rad is None:
+            self._search_target_yaw_rad = self._current_heading()
+            self._search_step_settle_started_s = -1.0
+        self._command_stationary_yaw(self._search_target_yaw_rad)
+
+        tolerance = math.radians(float(self.get_parameter("search_heading_tolerance_deg").value))
+        if abs(wrap_pi(self._search_target_yaw_rad - self._current_heading())) > tolerance:
+            self._search_step_settle_started_s = -1.0
+            self._clear_detection_request()
+            return
+
+        if self._search_step_settle_started_s < 0.0:
+            self._search_step_settle_started_s = now_s
+            return
+        if now_s - self._search_step_settle_started_s < float(self.get_parameter("search_step_settle_s").value):
+            return
+
+        if self._active_detection_request_id is None:
+            self._request_detector_frame(
+                force=True,
+                context="search_smoke",
+                requested_heading_ned_rad=self._search_target_yaw_rad,
+            )
+            return
+        if not self._active_detection_response_ready():
+            if self._detection_request_timed_out():
+                self._clear_detection_request()
+                self._advance_search_yaw_step()
+            return
+
+        if self._stable_smoke_visible():
+            self._last_smoke_sighting_heading_rad = self._current_heading()
+            if self._try_lock_centered_smoke(self._current_heading()):
+                self._clear_detection_request()
+                return
+            self._clear_detection_request()
+            self._transition(MissionState.ACQUIRE_SMOKE)
+            return
+        if self._smoke_visible():
+            self._last_smoke_sighting_heading_rad = self._current_heading()
+            self._clear_detection_request()
+            self._transition(MissionState.ACQUIRE_SMOKE)
+            return
+        if self._fire_search_fallback_ready():
+            self._clear_detection_request()
+            self.get_logger().info("Smoke not detected; acquiring close fire cue.")
+            self._transition(MissionState.ACQUIRE_FIRE)
+            return
+
+        self._clear_detection_request()
+        self._advance_search_yaw_step()
+
+    def _advance_search_yaw_step(self) -> None:
+        step = math.radians(float(self.get_parameter("search_step_deg").value))
+        self._search_target_yaw_rad = wrap_pi(self._search_target_yaw_rad + self._search_direction * step)
+        self._search_step_settle_started_s = -1.0
+        self.get_logger().info(
+            "Search yaw step: "
+            f"target={math.degrees(self._search_target_yaw_rad):.1f}deg, "
+            f"current={math.degrees(self._current_heading()):.1f}deg"
+        )
+
+    def _acquire_smoke_step(self) -> None:
+        self._bearing_pub.publish(encode_std({"valid": False}))
+        self._gimbal_pub.publish(encode_std({"mode": "TRACK_SMOKE"}))
+
+        now_s = self._now_s()
+        heading = self._current_heading()
+        target_yaw = self._smoke_acquire_target_yaw_rad
+        if target_yaw is None:
+            target_yaw = heading
+            self._smoke_acquire_target_yaw_rad = target_yaw
+        self._command_stationary_yaw(target_yaw)
+
+        tolerance = math.radians(float(self.get_parameter("search_heading_tolerance_deg").value))
+        if abs(wrap_pi(target_yaw - heading)) > tolerance:
+            self._smoke_acquire_settle_started_s = -1.0
+            self._clear_detection_request()
+            return
+        if self._smoke_acquire_settle_started_s < 0.0:
+            self._smoke_acquire_settle_started_s = now_s
+            return
+        if now_s - self._smoke_acquire_settle_started_s < float(self.get_parameter("search_step_settle_s").value):
+            return
+
+        if self._active_detection_request_id is None:
+            self._request_detector_frame(
+                context="acquire_smoke",
+                requested_heading_ned_rad=target_yaw,
+            )
+            return
+        if not self._active_detection_response_ready():
+            if self._detection_request_timed_out():
+                self._clear_detection_request()
+                self._smoke_acquire_settle_started_s = -1.0
+            return
+
+        if not self._smoke_visible():
+            self._smoke_center_started_s = -1.0
+            if self._smoke_recovery_started_s < 0.0:
+                self._smoke_recovery_started_s = now_s
+            if now_s - self._smoke_recovery_started_s > float(self.get_parameter("smoke_recovery_timeout_s").value):
+                self._clear_detection_request()
+                self._transition(MissionState.SEARCH_SMOKE)
+                return
+            step = math.radians(float(self.get_parameter("smoke_recovery_step_deg").value))
+            self._smoke_acquire_target_yaw_rad = wrap_pi(heading + self._smoke_recovery_direction * step)
+            self._smoke_acquire_settle_started_s = -1.0
+            self._clear_detection_request()
+            return
+
+        self._smoke_recovery_started_s = -1.0
+        self._last_smoke_sighting_heading_rad = heading
+        error_x = float(self._smoke.get("image_error_x", 0.0))
+        threshold = float(self.get_parameter("smoke_center_error_threshold").value)
+        hfov_rad = math.radians(float(self.get_parameter("camera_hfov_deg").value))
+        camera_angle = horizontal_image_angle(error_x, hfov_rad)
+        tracker_bearing = wrap_pi(float(self._smoke.get("bearing_ned_rad", heading)))
+        measured_bearing = wrap_pi(
+            float(
+                self._smoke.get(
+                    "measured_bearing_ned_rad",
+                    image_error_to_ned_bearing(heading, error_x, hfov_rad),
+                )
             )
         )
-        if self._confirmed_fire():
-            self._transition(MissionState.ACQUIRE_FIRE)
+        if not self._stable_smoke_visible() and abs(error_x) > threshold:
+            self._smoke_center_started_s = -1.0
+            self._clear_detection_request()
             return
-        if self._confirmed_smoke() and self._recent_smoke() is not None:
-            self._transition(MissionState.FOLLOW_SMOKE_BEARING)
+        if abs(error_x) <= threshold:
+            stable_smoke = self._stable_smoke_visible()
+            self._command_stationary_yaw(heading)
+            self._log_smoke_acquire_debug(
+                heading=heading,
+                error_x=error_x,
+                camera_angle=camera_angle,
+                tracker_bearing=tracker_bearing,
+                command_yaw=heading,
+                centered=True,
+                stable=stable_smoke,
+            )
+            if stable_smoke:
+                self._lock_smoke_bearing(
+                    heading=heading,
+                    image_error_x=error_x,
+                    measured_bearing=heading,
+                    tracker_bearing=tracker_bearing,
+                )
+                return
+            if self._smoke_center_started_s < 0.0:
+                self._smoke_center_started_s = now_s
+            if now_s - self._smoke_center_started_s >= float(self.get_parameter("smoke_center_hold_s").value):
+                self._lock_smoke_bearing(
+                    heading=heading,
+                    image_error_x=error_x,
+                    measured_bearing=heading,
+                    tracker_bearing=tracker_bearing,
+                )
+                return
+            self._clear_detection_request()
+            return
+
+        self._log_smoke_acquire_debug(
+            heading=heading,
+            error_x=error_x,
+            camera_angle=camera_angle,
+            tracker_bearing=tracker_bearing,
+            command_yaw=wrap_pi(heading + camera_angle),
+            centered=False,
+            stable=False,
+        )
+        max_correction = math.radians(float(self.get_parameter("smoke_center_max_correction_deg").value))
+        correction = max(-max_correction, min(max_correction, camera_angle))
+        self._smoke_acquire_target_yaw_rad = wrap_pi(heading + correction)
+        self._smoke_acquire_settle_started_s = -1.0
+        self._clear_detection_request()
 
     def _follow_smoke_step(self) -> None:
-        if self._confirmed_fire():
-            self._bearing_pub.publish(encode_std({"valid": False}))
-            self._transition(MissionState.ACQUIRE_FIRE)
-            return
-        smoke = self._recent_smoke()
-        bearing = self._locked_or_recent_smoke_bearing(smoke)
+        self._request_detector_frame(
+            context="follow_smoke_bearing",
+            requested_heading_ned_rad=self._current_heading(),
+        )
+        if self._active_detection_response_ready():
+            if self._live_fire_ready_for_visual_servo() or (
+                self._live_fire_visible() and self._confirmed_fire()
+            ):
+                self._clear_detection_request()
+                self._bearing_pub.publish(encode_std({"valid": False}))
+                self._transition(MissionState.ACQUIRE_FIRE)
+                return
+            if self._live_fire_visible():
+                self._lock_fire_course_from_current_lock(reason="follow_fire_refine")
+            self._clear_detection_request()
+        elif self._detection_request_timed_out():
+            self._clear_detection_request()
+        bearing = self._locked_or_recent_smoke_bearing(self._recent_smoke())
         if bearing is None:
             self._transition(MissionState.SEARCH_SMOKE)
             return
-        self._gimbal_pub.publish(encode_std({"mode": "TRACK_SMOKE"}))
+        if self._smoke_source_ready():
+            self._bearing_pub.publish(encode_std({"valid": False}))
+            self.get_logger().info("Close smoke source cue reached; switching to downward fire confirmation.")
+            self._transition(MissionState.HOVER_OVER_FIRE)
+            return
+        self._gimbal_pub.publish(encode_std({"mode": "FOLLOW_SMOKE"}))
         self._bearing_pub.publish(
             encode_std(
                 {
@@ -180,8 +453,9 @@ class MissionManagerNode(Node):
                     "bearing_ned_rad": bearing,
                     "speed_m_s": float(self.get_parameter("smoke_follow_speed_m_s").value),
                     "altitude_m": float(self.get_parameter("search_altitude_m").value),
-                    "source": "smoke_locked",
+                    "source": self._locked_course_source,
                     "stamp": self._now_s(),
+                    **self._locked_course_origin_payload(),
                 }
             )
         )
@@ -189,33 +463,102 @@ class MissionManagerNode(Node):
     def _acquire_fire_step(self) -> None:
         self._bearing_pub.publish(encode_std({"valid": False}))
         self._gimbal_pub.publish(encode_std({"mode": "TRACK_FIRE"}))
-        if not self._confirmed_fire():
-            self._transition(MissionState.FOLLOW_SMOKE_BEARING)
+        now_s = self._now_s()
+        heading = self._current_heading()
+        target_yaw = self._fire_acquire_target_yaw_rad
+        if target_yaw is None:
+            target_yaw = heading
+            self._fire_acquire_target_yaw_rad = target_yaw
+        self._command_stationary_yaw(target_yaw)
+
+        tolerance = math.radians(float(self.get_parameter("search_heading_tolerance_deg").value))
+        if abs(wrap_pi(target_yaw - heading)) > tolerance:
+            self._fire_acquire_settle_started_s = -1.0
+            self._clear_detection_request()
             return
-        threshold = float(self.get_parameter("fire_center_error_threshold").value)
-        if abs(float(self._fire.get("image_error_x", 1.0))) <= threshold:
+        if self._fire_acquire_settle_started_s < 0.0:
+            self._fire_acquire_settle_started_s = now_s
+            return
+        if now_s - self._fire_acquire_settle_started_s < float(self.get_parameter("search_step_settle_s").value):
+            return
+
+        if self._active_detection_request_id is None:
+            self._request_detector_frame(
+                context="acquire_fire",
+                requested_heading_ned_rad=target_yaw,
+            )
+            return
+        if not self._active_detection_response_ready():
+            if self._detection_request_timed_out():
+                self._clear_detection_request()
+                self._fire_acquire_settle_started_s = -1.0
+            return
+        fire = self._live_fire_lock()
+        if fire is None:
+            self._clear_detection_request()
+            self._transition(self._fire_loss_recovery_state())
+            return
+        error_x = float(fire.get("image_error_x", 0.0))
+        if abs(error_x) > float(self.get_parameter("fire_center_error_threshold").value):
+            hfov_rad = math.radians(float(self.get_parameter("camera_hfov_deg").value))
+            correction = horizontal_image_angle(error_x, hfov_rad)
+            max_correction = math.radians(float(self.get_parameter("fire_center_max_correction_deg").value))
+            correction = max(-max_correction, min(max_correction, correction))
+            self._fire_acquire_target_yaw_rad = wrap_pi(heading - correction)
+            self._fire_acquire_settle_started_s = -1.0
+            self._clear_detection_request()
+            return
+        self._clear_detection_request()
+        if self._live_fire_ready_for_visual_servo():
             self._transition(MissionState.VISUAL_SERVO_TO_FIRE)
-        else:
-            self._visual_servo_step()
+            return
+        self._lock_fire_course_from_current_lock(reason="fire_centered_distant")
+        self.get_logger().info("Fire cue is centered but distant; continuing along fire bearing.")
+        self._transition(MissionState.FOLLOW_SMOKE_BEARING)
 
     def _visual_servo_step(self) -> None:
         self._bearing_pub.publish(encode_std({"valid": False}))
         self._gimbal_pub.publish(encode_std({"mode": "TRACK_FIRE"}))
-        if not self._confirmed_fire():
-            self._transition(MissionState.FOLLOW_SMOKE_BEARING)
+        self._request_detector_frame(
+            context="visual_servo_to_fire",
+            requested_heading_ned_rad=self._current_heading(),
+        )
+        if self._active_detection_request_id is not None:
+            if not self._active_detection_response_ready():
+                if self._detection_request_timed_out():
+                    self._clear_detection_request()
+                elif not self._live_fire_visible():
+                    return
+            elif not self._live_fire_visible():
+                self._clear_detection_request()
+                self._transition(self._fire_loss_recovery_state())
+                return
+            else:
+                self._clear_detection_request()
+        if not self._live_fire_visible():
+            self._transition(self._fire_loss_recovery_state())
             return
-        if bool(self._overhead.get("valid", False)):
+        if self._forward_fire_ready_for_overhead_check():
             self._transition(MissionState.HOVER_OVER_FIRE)
             return
+        self._publish_fire_servo_velocity()
+
+    def _publish_fire_servo_velocity(self) -> None:
+        fire = self._live_fire_lock()
+        if fire is None:
+            return
         command = fire_lock_to_body_velocity(
-            image_error_x=float(self._fire.get("image_error_x", 0.0)),
-            bbox_bottom_y=float(self._fire.get("bbox_bottom_y", 0.0)),
-            image_height=int(self._fire.get("image_height", 1)),
+            image_error_x=float(fire.get("image_error_x", 0.0)),
+            bbox_bottom_y=float(fire.get("bbox_bottom_y", 0.0)),
+            image_height=int(fire.get("image_height", 1)),
         )
         scale = float(self.get_parameter("visual_servo_speed_scale").value)
         heading = float(self._vehicle.get("heading_ned_rad", 0.0))
-        vx = scale * (command.forward_m_s * math.cos(heading) - command.right_m_s * math.sin(heading))
-        vy = scale * (command.forward_m_s * math.sin(heading) + command.right_m_s * math.cos(heading))
+        vx, vy = body_to_ned_velocity(
+            heading,
+            scale * command.forward_m_s,
+            scale * command.right_m_s,
+        )
         self._velocity_pub.publish(
             encode_std(
                 {
@@ -230,6 +573,15 @@ class MissionManagerNode(Node):
 
     def _hover_step(self) -> None:
         self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
+        self._request_detector_frame(
+            context="overhead_fire_check",
+            requested_heading_ned_rad=self._current_heading(),
+            camera_mode="LOOK_DOWN",
+        )
+        if self._active_detection_response_ready():
+            self._clear_detection_request()
+        elif self._detection_request_timed_out():
+            self._clear_detection_request()
         self._velocity_pub.publish(
             encode_std(
                 {
@@ -243,14 +595,20 @@ class MissionManagerNode(Node):
         )
         if self._hover_started_s < 0.0:
             self._hover_started_s = self._now_s()
-        if self._now_s() - self._hover_started_s >= float(self.get_parameter("hover_hold_s").value):
+        if (
+            self._now_s() - self._hover_started_s >= float(self.get_parameter("hover_hold_s").value)
+            and self._overhead_release_ready()
+        ):
             self._transition(MissionState.RELEASE_PAYLOAD)
 
     def _release_payload_step(self) -> None:
+        self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
+        if not self._overhead_release_ready():
+            self._transition(MissionState.HOVER_OVER_FIRE)
+            return
         if not self._payload_requested:
             self._payload_requested = True
             heading = float(self._vehicle.get("heading_ned_rad", 0.0))
-            fire_angle = float(self._fire.get("image_error_x", 0.0)) * math.radians(45.0)
             self._payload_pub.publish(
                 encode_std(
                     {
@@ -258,7 +616,7 @@ class MissionManagerNode(Node):
                         "x_ned": float(self._vehicle.get("x_ned", 0.0)),
                         "y_ned": float(self._vehicle.get("y_ned", 0.0)),
                         "z_ned": float(self._vehicle.get("z_ned", -float(self.get_parameter("search_altitude_m").value))),
-                        "burst_bearing_rad": wrap_pi(heading + fire_angle),
+                        "burst_bearing_rad": heading,
                     }
                 )
             )
@@ -284,15 +642,107 @@ class MissionManagerNode(Node):
         if next_state != MissionState.HOVER_OVER_FIRE:
             self._hover_started_s = -1.0
         if next_state == MissionState.SEARCH_SMOKE:
+            self._clear_detection_request()
             self._clear_smoke_course()
+            self._reset_search_step()
+            self._smoke_acquire_target_yaw_rad = None
+            self._smoke_acquire_settle_started_s = -1.0
+            self._position_hold_xy_ned = self._current_xy()
+        elif next_state == MissionState.ACQUIRE_SMOKE:
+            self._clear_detection_request()
+            self._smoke_center_started_s = -1.0
+            self._smoke_recovery_started_s = -1.0
+            self._smoke_acquire_target_yaw_rad = self._current_heading()
+            self._smoke_acquire_settle_started_s = -1.0
+            self._smoke_recovery_direction = -self._search_direction
+            self._position_hold_xy_ned = self._current_xy()
+        elif next_state == MissionState.ACQUIRE_FIRE:
+            self._clear_detection_request()
+            self._fire_acquire_target_yaw_rad = self._current_heading()
+            self._fire_acquire_settle_started_s = -1.0
+            self._position_hold_xy_ned = self._current_xy()
         elif next_state == MissionState.FOLLOW_SMOKE_BEARING:
-            self._locked_or_recent_smoke_bearing(self._recent_smoke())
+            self._clear_detection_request()
+            self._position_hold_xy_ned = None
+            self._smoke_source_started_s = -1.0
+        elif next_state == MissionState.HOVER_OVER_FIRE:
+            self._clear_detection_request()
+            self._position_hold_xy_ned = self._current_xy()
+        elif next_state == MissionState.COMPLETE:
+            self._bearing_pub.publish(encode_std({"valid": False}))
+            self._land_pub.publish(encode_std({"land": False}))
         self.get_logger().info(f"Mission state: {self._state.value}")
 
     def _publish_state(self) -> None:
         self._state_pub.publish(
             encode_std({"state": self._state.value, "elapsed_s": self._state_elapsed_s()})
         )
+
+    def _request_detector_frame(
+        self,
+        *,
+        force: bool = False,
+        context: str,
+        requested_heading_ned_rad: float,
+        camera_mode: str = "FORWARD",
+    ) -> None:
+        now_s = self._now_s()
+        interval = float(self.get_parameter("detector_request_interval_s").value)
+        if not force and now_s - self._last_detector_request_s < interval:
+            return
+        if self._active_detection_request_id is not None:
+            return
+        self._detector_request_id += 1
+        self._active_detection_request_id = self._detector_request_id
+        self._active_detection_context = context
+        self._active_detection_requested_s = now_s
+        self._last_detector_request_s = now_s
+        self._last_smoke_response_id = 0
+        self._last_fire_response_id = 0
+        self._detector_request_pub.publish(
+            encode_std(
+                {
+                    "detect": True,
+                    "stamp": now_s,
+                    "request_id": self._active_detection_request_id,
+                    "context": context,
+                    "requested_heading_ned_rad": wrap_pi(requested_heading_ned_rad),
+                    "camera_mode": camera_mode,
+                }
+            )
+        )
+
+    def _accept_detection_response(self, data: dict, *, kind: str) -> bool:
+        request_id = int(data.get("request_id", 0))
+        active_id = self._active_detection_request_id
+        if request_id <= 0 or active_id is None or request_id != active_id:
+            return False
+        if kind == "smoke":
+            self._last_smoke_response_id = request_id
+        elif kind == "fire":
+            self._last_fire_response_id = request_id
+        self._last_detection_response_s = self._now_s()
+        return True
+
+    def _active_detection_response_ready(self) -> bool:
+        active_id = self._active_detection_request_id
+        return (
+            active_id is not None
+            and self._last_smoke_response_id == active_id
+            and self._last_fire_response_id == active_id
+        )
+
+    def _detection_request_timed_out(self) -> bool:
+        if self._active_detection_request_id is None:
+            return False
+        return self._now_s() - self._active_detection_requested_s > 4.0
+
+    def _clear_detection_request(self) -> None:
+        self._active_detection_request_id = None
+        self._active_detection_context = ""
+        self._active_detection_requested_s = -1.0
+        self._last_smoke_response_id = 0
+        self._last_fire_response_id = 0
 
     def _recent_smoke(self) -> dict | None:
         if bool(self._smoke.get("valid", False)):
@@ -313,11 +763,15 @@ class MissionManagerNode(Node):
         """
         now_s = self._now_s()
         current_valid = bool(self._smoke.get("valid", False))
+        source_bearing = self._bearing_to_smoke_source_estimate()
+        if source_bearing is not None:
+            return source_bearing
         if smoke is None:
             return self._locked_smoke_bearing_rad
         measured = wrap_pi(float(smoke.get("bearing_ned_rad", 0.0)))
         if self._locked_smoke_bearing_rad is None:
             self._locked_smoke_bearing_rad = measured
+            self._locked_course_origin_xy_ned = self._current_xy()
             return self._locked_smoke_bearing_rad
         if not current_valid:
             return self._locked_smoke_bearing_rad
@@ -339,12 +793,305 @@ class MissionManagerNode(Node):
         self._locked_smoke_bearing_rad = wrap_pi(self._locked_smoke_bearing_rad + alpha * error)
         return self._locked_smoke_bearing_rad
 
+    def _update_smoke_source_estimate(self, smoke: dict) -> None:
+        if not bool(self._vehicle.get("valid", False)):
+            return
+        bearing = wrap_pi(
+            float(
+                smoke.get(
+                    "measured_bearing_ned_rad",
+                    smoke.get("bearing_ned_rad", self._current_heading()),
+                )
+            )
+        )
+        x_ned, y_ned = self._current_xy()
+        if self._smoke_source_observations:
+            last_x, last_y, last_bearing = self._smoke_source_observations[-1]
+            if math.hypot(x_ned - last_x, y_ned - last_y) < 0.4 and abs(wrap_pi(bearing - last_bearing)) < math.radians(3.0):
+                return
+        self._smoke_source_observations.append((x_ned, y_ned, bearing))
+        max_observations = max(2, int(self.get_parameter("smoke_source_estimate_max_observations").value))
+        if len(self._smoke_source_observations) > max_observations:
+            self._smoke_source_observations = self._smoke_source_observations[-max_observations:]
+        estimate = self._solve_smoke_source_estimate()
+        if estimate is not None:
+            self._smoke_source_xy_ned = estimate
+        else:
+            self._smoke_source_xy_ned = None
+
+    def _solve_smoke_source_estimate(self) -> tuple[float, float] | None:
+        observations = self._smoke_source_observations
+        minimum_observations = max(2, int(self.get_parameter("smoke_source_estimate_min_observations").value))
+        if len(observations) < minimum_observations:
+            return None
+        bearings = [item[2] for item in observations]
+        mean_bearing = self._circular_mean(bearings)
+        bearing_span = max(abs(wrap_pi(item - mean_bearing)) for item in bearings)
+        if bearing_span < math.radians(float(self.get_parameter("smoke_source_estimate_min_bearing_span_deg").value)):
+            return None
+        min_x = min(item[0] for item in observations)
+        max_x = max(item[0] for item in observations)
+        min_y = min(item[1] for item in observations)
+        max_y = max(item[1] for item in observations)
+        baseline = math.hypot(max_x - min_x, max_y - min_y)
+        if baseline < float(self.get_parameter("smoke_source_estimate_min_baseline_m").value):
+            return None
+
+        a00 = a01 = a11 = b0 = b1 = 0.0
+        for x_ned, y_ned, bearing in observations:
+            normal_x = -math.sin(bearing)
+            normal_y = math.cos(bearing)
+            rhs = normal_x * x_ned + normal_y * y_ned
+            a00 += normal_x * normal_x
+            a01 += normal_x * normal_y
+            a11 += normal_y * normal_y
+            b0 += normal_x * rhs
+            b1 += normal_y * rhs
+        determinant = a00 * a11 - a01 * a01
+        if abs(determinant) < 1e-6:
+            return None
+        estimate_x = (b0 * a11 - b1 * a01) / determinant
+        estimate_y = (a00 * b1 - a01 * b0) / determinant
+
+        residual_sq = 0.0
+        ahead_count = 0
+        for x_ned, y_ned, bearing in observations:
+            unit_x = math.cos(bearing)
+            unit_y = math.sin(bearing)
+            dx = estimate_x - x_ned
+            dy = estimate_y - y_ned
+            if dx * unit_x + dy * unit_y > 0.0:
+                ahead_count += 1
+            residual_sq += (dx * -unit_y + dy * unit_x) ** 2
+        residual = math.sqrt(residual_sq / len(observations))
+        if residual > float(self.get_parameter("smoke_source_estimate_max_residual_m").value):
+            return None
+        if ahead_count < max(2, int(0.65 * len(observations))):
+            return None
+        current_x, current_y = self._current_xy()
+        current_distance = math.hypot(estimate_x - current_x, estimate_y - current_y)
+        if current_distance < float(self.get_parameter("smoke_source_estimate_min_current_distance_m").value):
+            return None
+        now_s = self._now_s()
+        if now_s - self._last_smoke_source_log_s > 2.0:
+            self._last_smoke_source_log_s = now_s
+            self.get_logger().info(
+                "Smoke source estimate: "
+                f"x_ned={estimate_x:.2f}, y_ned={estimate_y:.2f}, "
+                f"observations={len(observations)}, baseline={baseline:.1f}m, "
+                f"bearing_span={math.degrees(bearing_span):.1f}deg, "
+                f"distance={current_distance:.1f}m, residual={residual:.1f}m"
+            )
+        return estimate_x, estimate_y
+
+    def _circular_mean(self, angles_rad: list[float]) -> float:
+        if not angles_rad:
+            return 0.0
+        sin_sum = sum(math.sin(item) for item in angles_rad)
+        cos_sum = sum(math.cos(item) for item in angles_rad)
+        return wrap_pi(math.atan2(sin_sum, cos_sum))
+
+    def _bearing_to_smoke_source_estimate(self) -> float | None:
+        if self._smoke_source_xy_ned is None:
+            return None
+        x_ned, y_ned = self._current_xy()
+        dx = self._smoke_source_xy_ned[0] - x_ned
+        dy = self._smoke_source_xy_ned[1] - y_ned
+        if math.hypot(dx, dy) < 1.0:
+            return None
+        return wrap_pi(math.atan2(dy, dx))
+
+    def _try_lock_centered_smoke(self, heading: float) -> bool:
+        error_x = float(self._smoke.get("image_error_x", 0.0))
+        if abs(error_x) > float(self.get_parameter("smoke_center_error_threshold").value):
+            return False
+        hfov_rad = math.radians(float(self.get_parameter("camera_hfov_deg").value))
+        measured_bearing = wrap_pi(
+            float(
+                self._smoke.get(
+                    "measured_bearing_ned_rad",
+                    image_error_to_ned_bearing(heading, error_x, hfov_rad),
+                )
+            )
+        )
+        tracker_bearing = wrap_pi(float(self._smoke.get("bearing_ned_rad", measured_bearing)))
+        self._lock_smoke_bearing(
+            heading=heading,
+            image_error_x=error_x,
+            measured_bearing=heading,
+            tracker_bearing=tracker_bearing,
+        )
+        return True
+
+    def _lock_smoke_bearing(
+        self,
+        *,
+        heading: float,
+        image_error_x: float,
+        measured_bearing: float,
+        tracker_bearing: float,
+    ) -> None:
+        self._locked_smoke_bearing_rad = measured_bearing
+        self._locked_course_origin_xy_ned = self._current_xy()
+        self._locked_course_source = "smoke_centered_heading"
+        self.get_logger().info(
+            "Smoke bearing locked: "
+            f"locked={math.degrees(self._locked_smoke_bearing_rad):.1f}deg, "
+            f"heading={math.degrees(heading):.1f}deg, "
+            f"image_error_x={image_error_x:.3f}, "
+            f"measured_bearing={math.degrees(measured_bearing):.1f}deg, "
+            f"tracker_bearing={math.degrees(tracker_bearing):.1f}deg"
+        )
+        self._clear_detection_request()
+        self._transition(MissionState.FOLLOW_SMOKE_BEARING)
+
     def _clear_smoke_course(self) -> None:
         self._locked_smoke_bearing_rad = None
+        self._locked_course_origin_xy_ned = None
+        self._locked_course_source = "smoke_centered_heading"
+        self._smoke_source_observations.clear()
+        self._smoke_source_xy_ned = None
+        self._last_smoke_source_log_s = -1.0
         self._last_valid_smoke = {}
         self._last_valid_smoke_s = -1.0
+        self._last_smoke_candidate_s = -1.0
         self._smoke_seen_times.clear()
         self._smoke = {}
+        self._smoke_center_started_s = -1.0
+        self._smoke_recovery_started_s = -1.0
+        self._last_smoke_sighting_heading_rad = None
+        self._smoke_source_started_s = -1.0
+
+    def _lock_fire_course_from_current_lock(self, *, reason: str) -> bool:
+        fire = self._live_fire_lock()
+        if fire is None:
+            return False
+        measured = wrap_pi(
+            float(
+                fire.get(
+                    "measured_bearing_ned_rad",
+                    image_error_to_ned_bearing(
+                        self._current_heading(),
+                        float(fire.get("image_error_x", 0.0)),
+                        math.radians(float(self.get_parameter("camera_hfov_deg").value)),
+                    ),
+                )
+            )
+        )
+        if self._locked_smoke_bearing_rad is None:
+            self._locked_smoke_bearing_rad = measured
+            self._locked_course_origin_xy_ned = self._current_xy()
+        else:
+            error = wrap_pi(measured - self._locked_smoke_bearing_rad)
+            gate = math.radians(float(self.get_parameter("smoke_bearing_update_gate_deg").value))
+            if abs(error) <= gate:
+                alpha = max(0.0, min(1.0, float(self.get_parameter("smoke_bearing_update_alpha").value)))
+                self._locked_smoke_bearing_rad = wrap_pi(self._locked_smoke_bearing_rad + alpha * error)
+        self._locked_course_source = "fire_search_bearing"
+        now_s = self._now_s()
+        if now_s - self._last_fire_bearing_log_s > 2.0:
+            self._last_fire_bearing_log_s = now_s
+            self.get_logger().info(
+                "Fire bearing course update: "
+                f"reason={reason}, locked={math.degrees(self._locked_smoke_bearing_rad):.1f}deg, "
+                f"measured={math.degrees(measured):.1f}deg, "
+                f"image_error_x={float(fire.get('image_error_x', 0.0)):.3f}"
+            )
+        return True
+
+    def _locked_course_origin_payload(self) -> dict:
+        if self._locked_course_origin_xy_ned is None:
+            return {}
+        x_ned, y_ned = self._locked_course_origin_xy_ned
+        return {
+            "origin_x_ned": x_ned,
+            "origin_y_ned": y_ned,
+        }
+
+    def _fire_loss_recovery_state(self) -> MissionState:
+        if self._locked_smoke_bearing_rad is not None:
+            return MissionState.FOLLOW_SMOKE_BEARING
+        return MissionState.SEARCH_SMOKE
+
+    def _reset_search_step(self) -> None:
+        self._search_target_yaw_rad = self._current_heading()
+        self._search_step_settle_started_s = -1.0
+
+    def _smoke_visible(self) -> bool:
+        if not bool(self._smoke.get("accepted_candidate", False)):
+            return False
+        age_s = float(self._smoke.get("age_s", float("inf")))
+        if age_s > float(self.get_parameter("smoke_detection_max_age_s").value):
+            return False
+        if self._last_smoke_candidate_s < 0.0:
+            return False
+        return self._now_s() - self._last_smoke_candidate_s <= float(self.get_parameter("smoke_detection_max_age_s").value)
+
+    def _stable_smoke_visible(self) -> bool:
+        if not bool(self._smoke.get("valid", False)):
+            return False
+        age_s = float(self._smoke.get("age_s", float("inf")))
+        if age_s > float(self.get_parameter("smoke_detection_max_age_s").value):
+            return False
+        return self._confirmed_smoke()
+
+    def _log_smoke_acquire_debug(
+        self,
+        *,
+        heading: float,
+        error_x: float,
+        camera_angle: float,
+        tracker_bearing: float,
+        command_yaw: float,
+        centered: bool,
+        stable: bool,
+    ) -> None:
+        now_s = self._now_s()
+        if now_s - self._last_smoke_acquire_debug_s < 0.8:
+            return
+        self._last_smoke_acquire_debug_s = now_s
+        expected_bearing = image_error_to_ned_bearing(
+            heading,
+            error_x,
+            math.radians(float(self.get_parameter("camera_hfov_deg").value)),
+        )
+        self.get_logger().info(
+            "Smoke acquire debug: "
+            f"image_error_x={error_x:.3f}, "
+            f"camera_angle={math.degrees(camera_angle):.1f}deg, "
+            f"heading={math.degrees(heading):.1f}deg, "
+            f"expected_bearing={math.degrees(expected_bearing):.1f}deg, "
+            f"tracker_bearing={math.degrees(tracker_bearing):.1f}deg, "
+            f"command_yaw={math.degrees(command_yaw):.1f}deg, "
+            f"centered={centered}, stable={stable}, "
+            f"tracker_action={self._smoke.get('action')}, "
+            f"samples={self._smoke.get('sample_count')}"
+        )
+
+    def _command_stationary_yaw(self, yaw_ned_rad: float) -> None:
+        if self._position_hold_xy_ned is None:
+            self._position_hold_xy_ned = self._current_xy()
+        x_ned, y_ned = self._position_hold_xy_ned
+        z_ned = -float(self.get_parameter("search_altitude_m").value)
+        self._setpoint_pub.publish(
+            encode_std(
+                {
+                    "type": "position",
+                    "frame": "ned",
+                    "position": [x_ned, y_ned, z_ned],
+                    "yaw_ned_rad": wrap_pi(yaw_ned_rad),
+                }
+            )
+        )
+
+    def _current_heading(self) -> float:
+        return float(self._vehicle.get("heading_ned_rad", 0.0))
+
+    def _current_xy(self) -> tuple[float, float]:
+        return (
+            float(self._vehicle.get("x_ned", 0.0)),
+            float(self._vehicle.get("y_ned", 0.0)),
+        )
 
     def _confirmed_smoke(self) -> bool:
         self._trim_seen_times(
@@ -360,6 +1107,104 @@ class MissionManagerNode(Node):
         )
         return len(self._fire_seen_times) >= int(self.get_parameter("fire_confirm_count").value)
 
+    def _fire_search_fallback_ready(self) -> bool:
+        if not self._live_fire_ready_for_visual_servo():
+            return False
+        self._trim_seen_times(
+            self._fire_search_seen_times,
+            float(self.get_parameter("fire_search_fallback_window_s").value),
+        )
+        return len(self._fire_search_seen_times) >= int(self.get_parameter("fire_search_fallback_count").value)
+
+    def _smoke_source_ready(self) -> bool:
+        smoke = self._recent_smoke()
+        if smoke is None or not bool(smoke.get("valid", False)):
+            self._smoke_source_started_s = -1.0
+            return False
+        if float(self._avoidance.get("direct_clearance_m", 0.0)) < float(
+            self.get_parameter("smoke_source_direct_clearance_m").value
+        ):
+            self._smoke_source_started_s = -1.0
+            return False
+        bottom_fraction = float(smoke.get("bottom_fraction", 0.0))
+        area_fraction = float(smoke.get("area_fraction", 0.0))
+        close_visual_cue = (
+            bottom_fraction >= float(self.get_parameter("smoke_source_bottom_fraction").value)
+            or area_fraction >= float(self.get_parameter("smoke_source_area_fraction").value)
+        )
+        if not close_visual_cue:
+            self._smoke_source_started_s = -1.0
+            return False
+        now_s = self._now_s()
+        if self._smoke_source_started_s < 0.0:
+            self._smoke_source_started_s = now_s
+            return False
+        return now_s - self._smoke_source_started_s >= float(self.get_parameter("smoke_source_hold_s").value)
+
+    def _fire_visible(self) -> bool:
+        fire = self._current_fire_lock()
+        if fire is None:
+            return False
+        if not bool(fire.get("valid", False)):
+            return False
+        age_s = float(fire.get("age_s", float("inf")))
+        if age_s > float(self.get_parameter("fire_memory_s").value):
+            return False
+        if self._last_fire_s < 0.0:
+            return False
+        return self._now_s() - self._last_fire_s <= float(self.get_parameter("fire_memory_s").value)
+
+    def _current_fire_lock(self) -> dict | None:
+        if bool(self._fire.get("valid", False)):
+            return self._fire
+        if self._last_fire_s < 0.0:
+            return None
+        if self._now_s() - self._last_fire_s <= float(self.get_parameter("fire_memory_s").value):
+            return self._last_valid_fire
+        return None
+
+    def _live_fire_lock(self) -> dict | None:
+        if not bool(self._fire.get("valid", False)):
+            return None
+        max_age_s = float(self.get_parameter("fire_detection_max_age_s").value)
+        if float(self._fire.get("age_s", float("inf"))) > max_age_s:
+            return None
+        if self._last_fire_s < 0.0:
+            return None
+        if self._now_s() - self._last_fire_s > max_age_s:
+            return None
+        return self._fire
+
+    def _live_fire_visible(self) -> bool:
+        return self._live_fire_lock() is not None
+
+    def _live_fire_ready_for_visual_servo(self) -> bool:
+        fire = self._live_fire_lock()
+        if fire is None:
+            return False
+        image_height = max(1.0, float(fire.get("image_height", 1)))
+        bottom_fraction = float(fire.get("bbox_bottom_y", 0.0)) / image_height
+        return bottom_fraction >= float(self.get_parameter("fire_visual_servo_min_bottom_fraction").value)
+
+    def _forward_fire_ready_for_overhead_check(self) -> bool:
+        fire = self._live_fire_lock()
+        if fire is None:
+            return False
+        if str(fire.get("camera_mode", "FORWARD")).upper() == "LOOK_DOWN":
+            return False
+        image_height = max(1.0, float(fire.get("image_height", 1)))
+        bottom_fraction = float(fire.get("bbox_bottom_y", 0.0)) / image_height
+        center_y = float(fire.get("bbox_center_y", 0.0))
+        height_fraction = max(0.0, 2.0 * (float(fire.get("bbox_bottom_y", 0.0)) - center_y) / image_height)
+        return (
+            abs(float(fire.get("image_error_x", 1.0))) <= float(self.get_parameter("fire_center_error_threshold").value)
+            and bottom_fraction >= float(self.get_parameter("fire_release_min_bottom_fraction").value)
+            and height_fraction >= float(self.get_parameter("fire_release_min_height_fraction").value)
+        )
+
+    def _overhead_release_ready(self) -> bool:
+        return bool(self._overhead.get("valid", False))
+
     def _trim_seen_times(self, seen_times: list[float], window_s: float) -> None:
         cutoff = self._now_s() - window_s
         while seen_times and seen_times[0] < cutoff:
@@ -370,6 +1215,20 @@ class MissionManagerNode(Node):
 
     def _now_s(self) -> float:
         return self.get_clock().now().nanoseconds / 1e9
+
+    def _log_takeoff_wait(self, reason: str) -> None:
+        now_s = self._now_s()
+        if now_s - self._last_takeoff_wait_log_s < 2.0:
+            return
+        self._last_takeoff_wait_log_s = now_s
+        self.get_logger().warn(
+            "Takeoff hold: "
+            f"{reason}; "
+            f"armed={self._vehicle.get('armed')}, "
+            f"nav_offboard={self._vehicle.get('nav_offboard')}, "
+            f"z_ned={self._vehicle.get('z_ned')}, "
+            f"feedback_age_s={self._vehicle.get('feedback_age_s')}"
+        )
 
 
 def main(args=None) -> None:

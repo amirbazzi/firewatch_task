@@ -36,6 +36,7 @@ setup(
             "firewatch_mission_manager = firewatch_mission.mission.mission_manager_node:main",
             "firewatch_suppression = firewatch_mission.simulation.suppression_node:main",
             "firewatch_gazebo_sensor_bridge = firewatch_mission.simulation.gazebo_sensor_bridge_node:main",
+            "firewatch_gazebo_bearing_visualizer = firewatch_mission.simulation.bearing_visualizer_node:main",
         ],
     },
 )

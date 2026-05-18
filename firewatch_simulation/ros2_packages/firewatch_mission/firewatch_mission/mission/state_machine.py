@@ -8,6 +8,7 @@ class MissionState(str, Enum):
     INIT = "init"
     TAKEOFF = "takeoff"
     SEARCH_SMOKE = "search_smoke"
+    ACQUIRE_SMOKE = "acquire_smoke"
     FOLLOW_SMOKE_BEARING = "follow_smoke_bearing"
     ACQUIRE_FIRE = "acquire_fire"
     VISUAL_SERVO_TO_FIRE = "visual_servo_to_fire"
@@ -22,6 +23,7 @@ class MissionState(str, Enum):
 class MissionInputs:
     airborne: bool = False
     smoke_valid: bool = False
+    smoke_centered: bool = False
     fire_valid: bool = False
     fire_centered: bool = False
     overhead_stable: bool = False
@@ -36,6 +38,8 @@ def next_state(state: MissionState, inputs: MissionInputs) -> MissionState:
     if state == MissionState.TAKEOFF and inputs.airborne:
         return MissionState.SEARCH_SMOKE
     if state == MissionState.SEARCH_SMOKE and inputs.smoke_valid:
+        return MissionState.ACQUIRE_SMOKE
+    if state == MissionState.ACQUIRE_SMOKE and inputs.smoke_centered:
         return MissionState.FOLLOW_SMOKE_BEARING
     if state == MissionState.FOLLOW_SMOKE_BEARING and inputs.fire_valid:
         return MissionState.ACQUIRE_FIRE

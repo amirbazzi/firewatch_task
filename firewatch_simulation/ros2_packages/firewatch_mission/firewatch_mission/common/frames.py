@@ -31,5 +31,15 @@ def bearing_to_ned_velocity(bearing_ned_rad: float, speed_m_s: float) -> tuple[f
     return speed_m_s * math.cos(bearing_ned_rad), speed_m_s * math.sin(bearing_ned_rad)
 
 
+def body_to_ned_velocity(
+    heading_ned_rad: float,
+    forward_m_s: float,
+    right_m_s: float,
+) -> tuple[float, float]:
+    forward_x, forward_y = bearing_to_ned_velocity(heading_ned_rad, forward_m_s)
+    right_x, right_y = bearing_to_ned_velocity(wrap_pi(heading_ned_rad + math.pi / 2.0), right_m_s)
+    return forward_x + right_x, forward_y + right_y
+
+
 def wrap_pi(angle_rad: float) -> float:
     return (angle_rad + math.pi) % (2.0 * math.pi) - math.pi

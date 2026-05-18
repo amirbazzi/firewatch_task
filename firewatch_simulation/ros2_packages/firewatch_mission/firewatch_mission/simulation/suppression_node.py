@@ -7,6 +7,8 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
+from firewatch_mission.common.frames import ned_position_to_enu
+from firewatch_mission.common.frames import ned_yaw_to_enu
 from firewatch_mission.msg_like.types import PayloadStatus
 from firewatch_mission.msg_like.types import decode_std
 from firewatch_mission.msg_like.types import encode_std
@@ -45,9 +47,12 @@ class SuppressionNode(Node):
             return
         self._attempts += 1
         name = f"firewatch_payload_{next(self._name_counter)}"
-        world_x = float(data.get("x_ned", 0.0))
-        world_y = float(data.get("y_ned", 0.0))
-        world_z = -float(data.get("z_ned", -5.0)) - float(self.get_parameter("payload_drop_offset_m").value)
+        world_x, world_y, world_z = ned_position_to_enu(
+            float(data.get("x_ned", 0.0)),
+            float(data.get("y_ned", 0.0)),
+            float(data.get("z_ned", -5.0)),
+        )
+        world_z -= float(self.get_parameter("payload_drop_offset_m").value)
         ok = self._adapter.spawn_payload_sphere(
             name=name,
             world_x=world_x,
@@ -55,7 +60,7 @@ class SuppressionNode(Node):
             world_z=world_z,
             radius_m=float(self.get_parameter("payload_sphere_radius_m").value),
             mass_kg=float(self.get_parameter("payload_sphere_mass_kg").value),
-            burst_bearing_rad=float(data.get("burst_bearing_rad", 0.0)),
+            burst_bearing_rad=ned_yaw_to_enu(float(data.get("burst_bearing_rad", 0.0))),
             burst_length_m=float(self.get_parameter("payload_powder_burst_length_m").value),
             burst_lateral_spread_m=float(self.get_parameter("payload_powder_burst_lateral_spread_m").value),
         )
@@ -64,8 +69,8 @@ class SuppressionNode(Node):
         self._publish_status(False, "payload spawned" if ok else "payload spawn failed")
 
     def _timer_callback(self) -> None:
-        self._adapter.poll_contact_subscription()
         if self._state == "waiting_contact":
+            self._adapter.poll_contact_subscription()
             hit, position = self._adapter.contact_result()
             if hit:
                 self._adapter.mark_fire_suppressed_blue(position)
