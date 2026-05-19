@@ -8,7 +8,7 @@ from firewatch_mission.msg_like.types import encode_std
 from firewatch_mission.perception.target_tracker_node import TargetTrackerNode
 
 
-def test_look_down_centered_smoke_can_confirm_overhead_source():
+def test_look_down_centered_fire_can_confirm_overhead_source():
     rclpy.init()
     node = TargetTrackerNode()
     try:
@@ -21,7 +21,7 @@ def test_look_down_centered_smoke_can_confirm_overhead_source():
                 DetectionArray(
                     detections=(
                         Detection(
-                            label="smoke",
+                            label="fire",
                             confidence=0.8,
                             bbox_xyxy=(120.0, 80.0, 200.0, 160.0),
                             image_width=320,
@@ -41,7 +41,7 @@ def test_look_down_centered_smoke_can_confirm_overhead_source():
         )
 
         assert overhead[-1]["valid"] is True
-        assert overhead[-1]["source_label"] == "smoke"
+        assert overhead[-1]["source_label"] == "fire"
     finally:
         node.destroy_node()
         rclpy.shutdown()

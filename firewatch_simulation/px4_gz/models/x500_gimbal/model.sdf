@@ -5,7 +5,7 @@
       <uri>x500</uri>
     </include>
     <link name="camera_link">
-      <pose relative_to="base_link">0.12 0 0.10 0 0 0</pose>
+      <pose relative_to="base_link">0.34 0 0.12 0 0 0</pose>
       <inertial>
         <pose>0.03 0.03 0.03 0 0 0</pose>
         <mass>0.050</mass>
@@ -37,10 +37,10 @@
       <sensor name="camera" type="camera">
         <pose>0 0 0 0 0 0</pose>
         <camera>
-          <horizontal_fov>1.5708</horizontal_fov>
+          <horizontal_fov>2.0</horizontal_fov>
           <image>
-            <width>320</width>
-            <height>240</height>
+            <width>640</width>
+            <height>360</height>
             <format>R8G8B8</format>
           </image>
           <clip>
@@ -56,11 +56,11 @@
     <joint name="CameraJoint" type="revolute">
       <parent>base_link</parent>
       <child>camera_link</child>
-      <pose relative_to="base_link">0.12 0 0 0 0 0</pose>
+      <pose relative_to="base_link">0.34 0 0.12 0 0 0</pose>
       <axis>
         <xyz>0 1 0</xyz>
         <limit>
-          <lower>0.0</lower>
+          <lower>-1.5708</lower>
           <upper>1.5708</upper>
           <effort>10</effort>
           <velocity>1.5</velocity>
@@ -81,8 +81,52 @@
       <i_max>0</i_max>
       <i_min>0</i_min>
       <cmd_max>1.5708</cmd_max>
-      <cmd_min>0.0</cmd_min>
+      <cmd_min>-1.5708</cmd_min>
     </plugin>
+    <link name="thermal_link">
+      <pose relative_to="base_link">0.28 0 -0.18 0 1.5708 0</pose>
+      <inertial>
+        <mass>0.040</mass>
+        <inertia>
+          <ixx>0.00003</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00003</iyy>
+          <iyz>0</iyz>
+          <izz>0.00003</izz>
+        </inertia>
+      </inertial>
+      <sensor name="thermal_camera" type="thermal">
+        <camera>
+          <horizontal_fov>1.35</horizontal_fov>
+          <image>
+            <width>320</width>
+            <height>240</height>
+            <format>L16</format>
+          </image>
+          <clip>
+            <near>0.25</near>
+            <far>60</far>
+          </clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>5</update_rate>
+        <visualize>false</visualize>
+        <topic>/firewatch/thermal/image</topic>
+        <plugin
+          filename="gz-sim-thermal-sensor-system"
+          name="gz::sim::systems::ThermalSensor">
+          <min_temp>280</min_temp>
+          <max_temp>1000</max_temp>
+          <resolution>0.02</resolution>
+        </plugin>
+      </sensor>
+    </link>
+    <joint name="ThermalJoint" type="fixed">
+      <parent>base_link</parent>
+      <child>thermal_link</child>
+      <pose relative_to="base_link">0.28 0 -0.18 0 1.5708 0</pose>
+    </joint>
     <link name="lidar_link">
       <pose relative_to="base_link">0.12 0 0.26 0 0 0</pose>
       <inertial>

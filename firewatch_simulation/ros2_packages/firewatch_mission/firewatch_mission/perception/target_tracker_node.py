@@ -153,17 +153,7 @@ class TargetTrackerNode(Node):
                     }
                 )
             )
-            if camera_mode == "LOOK_DOWN" and smoke_candidate is not None:
-                self._publish_overhead(
-                    True,
-                    smoke_candidate.image_error_x,
-                    smoke_candidate.image_error_y,
-                    True,
-                    now_s,
-                    source_label="smoke",
-                )
-            else:
-                self._publish_overhead(False, 0.0, 0.0, False, now_s)
+            self._publish_overhead(False, 0.0, 0.0, False, now_s)
             return
 
         x1, y1, x2, y2 = fire.bbox_xyxy

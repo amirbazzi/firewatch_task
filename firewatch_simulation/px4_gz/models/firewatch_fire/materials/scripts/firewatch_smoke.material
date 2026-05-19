@@ -1,0 +1,259 @@
+material Firewatch/Smoke0
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_smoke_0.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Smoke1
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_smoke_1.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Smoke2
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_smoke_2.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Smoke3
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_smoke_3.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/PhotoPlume0
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_photo_plume_0.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/PhotoPlume1
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_photo_plume_1.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/PhotoPlume2
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_photo_plume_2.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/BoostedPlume0
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_boosted_plume_0.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/BoostedPlume1
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_boosted_plume_1.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Flame0
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_flame_0.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Flame1
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_flame_1.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Flame2
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_flame_2.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material Firewatch/Flame3
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      scene_blend alpha_blend
+      depth_write off
+      cull_hardware none
+      cull_software none
+      texture_unit
+      {
+        texture firewatch_flame_3.png
+        filtering trilinear
+      }
+    }
+  }
+}

@@ -7,14 +7,15 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
+from firewatch_mission.common.frames import bearing_to_ned_velocity
 from firewatch_mission.common.frames import wrap_pi
 from firewatch_mission.common.frames import body_to_ned_velocity
+from firewatch_mission.common.geometry import clamp
 from firewatch_mission.common.geometry import horizontal_image_angle
 from firewatch_mission.common.geometry import image_error_to_ned_bearing
 from firewatch_mission.msg_like.types import decode_std
 from firewatch_mission.msg_like.types import encode_std
 from firewatch_mission.mission.state_machine import MissionState
-from firewatch_mission.perception.visual_servo import fire_lock_to_body_velocity
 
 
 class MissionManagerNode(Node):
@@ -65,9 +66,12 @@ class MissionManagerNode(Node):
         self.declare_parameter("fire_detection_max_age_s", 1.5)
         self.declare_parameter("fire_center_error_threshold", 0.22)
         self.declare_parameter("fire_center_max_correction_deg", 8.0)
+        self.declare_parameter("look_down_fire_servo_memory_s", 1.2)
+        self.declare_parameter("look_down_no_fire_hold_s", 1.5)
+        self.declare_parameter("look_down_bearing_step_s", 1.0)
+        self.declare_parameter("look_down_bearing_step_speed_m_s", 0.35)
+        self.declare_parameter("thermal_alignment_max_age_s", 0.8)
         self.declare_parameter("fire_visual_servo_min_bottom_fraction", 0.70)
-        self.declare_parameter("fire_release_min_height_fraction", 0.45)
-        self.declare_parameter("fire_release_min_bottom_fraction", 0.88)
         self.declare_parameter("hover_hold_s", 1.2)
         self.declare_parameter("payload_release_timeout_s", 8.0)
         self.declare_parameter("complete_land_timeout_s", 8.0)
@@ -88,6 +92,8 @@ class MissionManagerNode(Node):
         self._last_smoke_source_log_s = -1.0
         self._last_smoke_bearing_reject_log_s = -1.0
         self._last_fire_bearing_log_s = -1.0
+        self._last_look_down_servo_log_s = -1.0
+        self._last_look_down_step_log_s = -1.0
         self._search_target_yaw_rad: float | None = None
         self._search_step_settle_started_s = -1.0
         self._search_direction = 1.0
@@ -113,12 +119,18 @@ class MissionManagerNode(Node):
         self._fire: dict = {}
         self._last_valid_fire: dict = {}
         self._last_fire_s = -1.0
+        self._last_look_down_fire_measurement: dict = {}
+        self._last_look_down_fire_measurement_s = -1.0
         self._fire_seen_times: list[float] = []
         self._fire_search_seen_times: list[float] = []
         self._overhead: dict = {}
+        self._thermal: dict = {}
+        self._last_thermal_s = -1.0
         self._payload: dict = {}
         self._payload_requested = False
         self._hover_started_s = -1.0
+        self._look_down_no_fire_started_s = -1.0
+        self._look_down_step_until_s = -1.0
         self._last_takeoff_wait_log_s = -1.0
         self._avoidance: dict = {}
 
@@ -136,6 +148,7 @@ class MissionManagerNode(Node):
         self.create_subscription(String, "/firewatch/target/smoke_bearing", self._smoke_callback, 10)
         self.create_subscription(String, "/firewatch/target/fire_lock", self._fire_callback, 10)
         self.create_subscription(String, "/firewatch/target/overhead_alignment", self._overhead_callback, 10)
+        self.create_subscription(String, "/firewatch/target/thermal_alignment", self._thermal_callback, 10)
         self.create_subscription(String, "/firewatch/nav/avoidance_status", self._avoidance_callback, 10)
         self.create_subscription(String, "/firewatch/payload/status", self._payload_callback, 10)
         self.create_timer(0.1, self._timer_callback)
@@ -166,6 +179,9 @@ class MissionManagerNode(Node):
         if not self._accept_detection_response(data, kind="fire"):
             return
         self._fire = data
+        if self._is_look_down_fire_measurement(self._fire):
+            self._last_look_down_fire_measurement = dict(self._fire)
+            self._last_look_down_fire_measurement_s = self._now_s()
         if bool(self._fire.get("valid", False)):
             self._last_fire_s = self._now_s()
             self._last_valid_fire = dict(self._fire)
@@ -182,6 +198,10 @@ class MissionManagerNode(Node):
 
     def _overhead_callback(self, msg: String) -> None:
         self._overhead = decode_std(msg)
+
+    def _thermal_callback(self, msg: String) -> None:
+        self._thermal = decode_std(msg)
+        self._last_thermal_s = self._now_s()
 
     def _avoidance_callback(self, msg: String) -> None:
         self._avoidance = decode_std(msg)
@@ -424,26 +444,19 @@ class MissionManagerNode(Node):
             requested_heading_ned_rad=self._current_heading(),
         )
         if self._active_detection_response_ready():
-            if self._live_fire_ready_for_visual_servo() or (
-                self._live_fire_visible() and self._confirmed_fire()
-            ):
-                self._clear_detection_request()
-                self._bearing_pub.publish(encode_std({"valid": False}))
-                self._transition(MissionState.ACQUIRE_FIRE)
-                return
             if self._live_fire_visible():
-                self._lock_fire_course_from_current_lock(reason="follow_fire_refine")
+                self._lock_fire_course_from_current_lock(reason="follow_fire_detected")
+            if self._live_fire_visible() and self._confirmed_fire():
+                self._clear_detection_request()
+                self.get_logger().info("Fire confirmed during bearing follow; switching to look-down fire centering.")
+                self._transition(MissionState.VISUAL_SERVO_TO_FIRE)
+                return
             self._clear_detection_request()
         elif self._detection_request_timed_out():
             self._clear_detection_request()
         bearing = self._locked_or_recent_smoke_bearing(self._recent_smoke())
         if bearing is None:
             self._transition(MissionState.SEARCH_SMOKE)
-            return
-        if self._smoke_source_ready():
-            self._bearing_pub.publish(encode_std({"valid": False}))
-            self.get_logger().info("Close smoke source cue reached; switching to downward fire confirmation.")
-            self._transition(MissionState.HOVER_OVER_FIRE)
             return
         self._gimbal_pub.publish(encode_std({"mode": "FOLLOW_SMOKE"}))
         self._bearing_pub.publish(
@@ -518,47 +531,87 @@ class MissionManagerNode(Node):
 
     def _visual_servo_step(self) -> None:
         self._bearing_pub.publish(encode_std({"valid": False}))
-        self._gimbal_pub.publish(encode_std({"mode": "TRACK_FIRE"}))
-        self._request_detector_frame(
-            context="visual_servo_to_fire",
-            requested_heading_ned_rad=self._current_heading(),
-        )
-        if self._active_detection_request_id is not None:
-            if not self._active_detection_response_ready():
-                if self._detection_request_timed_out():
-                    self._clear_detection_request()
-                elif not self._live_fire_visible():
-                    return
-            elif not self._live_fire_visible():
-                self._clear_detection_request()
-                self._transition(self._fire_loss_recovery_state())
-                return
-            else:
-                self._clear_detection_request()
-        if not self._live_fire_visible():
-            self._transition(self._fire_loss_recovery_state())
+        self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
+        now_s = self._now_s()
+        if self._look_down_step_until_s > now_s:
+            self._publish_look_down_bearing_step_velocity()
             return
-        if self._forward_fire_ready_for_overhead_check():
+        thermal = self._live_thermal_alignment()
+        if self._thermal_release_ready():
             self._transition(MissionState.HOVER_OVER_FIRE)
             return
-        self._publish_fire_servo_velocity()
-
-    def _publish_fire_servo_velocity(self) -> None:
-        fire = self._live_fire_lock()
-        if fire is None:
+        if thermal is not None:
+            self._look_down_no_fire_started_s = -1.0
+            self._publish_look_down_fire_centering_velocity(thermal)
             return
-        command = fire_lock_to_body_velocity(
-            image_error_x=float(fire.get("image_error_x", 0.0)),
-            bbox_bottom_y=float(fire.get("bbox_bottom_y", 0.0)),
-            image_height=int(fire.get("image_height", 1)),
+        if self._look_down_no_fire_started_s < 0.0:
+            self._look_down_no_fire_started_s = now_s
+        elif (
+            now_s - self._look_down_no_fire_started_s
+            >= float(self.get_parameter("look_down_no_fire_hold_s").value)
+            and self._locked_smoke_bearing_rad is not None
+        ):
+            self._look_down_step_until_s = now_s + float(self.get_parameter("look_down_bearing_step_s").value)
+            self._look_down_no_fire_started_s = -1.0
+            self._publish_look_down_bearing_step_velocity()
+            return
+        self._publish_zero_velocity()
+
+    def _publish_zero_velocity(self) -> None:
+        self._velocity_pub.publish(
+            encode_std(
+                {
+                    "type": "velocity",
+                    "frame": "ned",
+                    "velocity": [0.0, 0.0, 0.0],
+                    "altitude_m": float(self.get_parameter("search_altitude_m").value),
+                    "yaw_ned_rad": float(self._vehicle.get("heading_ned_rad", 0.0)),
+                }
+            )
         )
-        scale = float(self.get_parameter("visual_servo_speed_scale").value)
+
+    def _publish_look_down_fire_centering_velocity(self, fire: dict) -> None:
+        max_speed = 0.35 * float(self.get_parameter("visual_servo_speed_scale").value)
+        forward = clamp(-0.35 * float(fire.get("image_error_y", 0.0)), -max_speed, max_speed)
+        right = clamp(0.35 * float(fire.get("image_error_x", 0.0)), -max_speed, max_speed)
         heading = float(self._vehicle.get("heading_ned_rad", 0.0))
-        vx, vy = body_to_ned_velocity(
-            heading,
-            scale * command.forward_m_s,
-            scale * command.right_m_s,
+        vx, vy = body_to_ned_velocity(heading, forward, right)
+        now_s = self._now_s()
+        if now_s - self._last_look_down_servo_log_s > 0.8:
+            self._last_look_down_servo_log_s = now_s
+            self.get_logger().info(
+                f"Look-down {fire.get('source', 'fire')} centering: "
+                f"image_error_x={float(fire.get('image_error_x', 0.0)):.3f}, "
+                f"image_error_y={float(fire.get('image_error_y', 0.0)):.3f}, "
+                f"body_forward={forward:.2f}m/s, body_right={right:.2f}m/s"
+            )
+        self._velocity_pub.publish(
+            encode_std(
+                {
+                    "type": "velocity",
+                    "frame": "ned",
+                    "velocity": [vx, vy, 0.0],
+                    "altitude_m": float(self.get_parameter("search_altitude_m").value),
+                    "yaw_ned_rad": heading,
+                }
+            )
         )
+
+    def _publish_look_down_bearing_step_velocity(self) -> None:
+        bearing = self._locked_smoke_bearing_rad
+        if bearing is None:
+            self._publish_zero_velocity()
+            return
+        speed = float(self.get_parameter("look_down_bearing_step_speed_m_s").value)
+        vx, vy = bearing_to_ned_velocity(bearing, speed)
+        heading = float(self._vehicle.get("heading_ned_rad", 0.0))
+        now_s = self._now_s()
+        if now_s - self._last_look_down_step_log_s > 0.8:
+            self._last_look_down_step_log_s = now_s
+            self.get_logger().info(
+                "Look-down no-fire step: "
+                f"bearing={math.degrees(bearing):.1f}deg, speed={speed:.2f}m/s"
+            )
         self._velocity_pub.publish(
             encode_std(
                 {
@@ -573,15 +626,6 @@ class MissionManagerNode(Node):
 
     def _hover_step(self) -> None:
         self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
-        self._request_detector_frame(
-            context="overhead_fire_check",
-            requested_heading_ned_rad=self._current_heading(),
-            camera_mode="LOOK_DOWN",
-        )
-        if self._active_detection_response_ready():
-            self._clear_detection_request()
-        elif self._detection_request_timed_out():
-            self._clear_detection_request()
         self._velocity_pub.publish(
             encode_std(
                 {
@@ -597,13 +641,13 @@ class MissionManagerNode(Node):
             self._hover_started_s = self._now_s()
         if (
             self._now_s() - self._hover_started_s >= float(self.get_parameter("hover_hold_s").value)
-            and self._overhead_release_ready()
+            and self._release_ready()
         ):
             self._transition(MissionState.RELEASE_PAYLOAD)
 
     def _release_payload_step(self) -> None:
         self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
-        if not self._overhead_release_ready():
+        if not self._release_ready():
             self._transition(MissionState.HOVER_OVER_FIRE)
             return
         if not self._payload_requested:
@@ -665,9 +709,16 @@ class MissionManagerNode(Node):
             self._clear_detection_request()
             self._position_hold_xy_ned = None
             self._smoke_source_started_s = -1.0
+        elif next_state == MissionState.VISUAL_SERVO_TO_FIRE:
+            self._clear_detection_request()
+            self._position_hold_xy_ned = None
+            self._look_down_no_fire_started_s = -1.0
+            self._look_down_step_until_s = -1.0
         elif next_state == MissionState.HOVER_OVER_FIRE:
             self._clear_detection_request()
             self._position_hold_xy_ned = self._current_xy()
+            self._look_down_no_fire_started_s = -1.0
+            self._look_down_step_until_s = -1.0
         elif next_state == MissionState.COMPLETE:
             self._bearing_pub.publish(encode_std({"valid": False}))
             self._land_pub.publish(encode_std({"land": False}))
@@ -978,15 +1029,8 @@ class MissionManagerNode(Node):
                 )
             )
         )
-        if self._locked_smoke_bearing_rad is None:
-            self._locked_smoke_bearing_rad = measured
-            self._locked_course_origin_xy_ned = self._current_xy()
-        else:
-            error = wrap_pi(measured - self._locked_smoke_bearing_rad)
-            gate = math.radians(float(self.get_parameter("smoke_bearing_update_gate_deg").value))
-            if abs(error) <= gate:
-                alpha = max(0.0, min(1.0, float(self.get_parameter("smoke_bearing_update_alpha").value)))
-                self._locked_smoke_bearing_rad = wrap_pi(self._locked_smoke_bearing_rad + alpha * error)
+        self._locked_smoke_bearing_rad = measured
+        self._locked_course_origin_xy_ned = self._current_xy()
         self._locked_course_source = "fire_search_bearing"
         now_s = self._now_s()
         if now_s - self._last_fire_bearing_log_s > 2.0:
@@ -1163,6 +1207,49 @@ class MissionManagerNode(Node):
             return self._last_valid_fire
         return None
 
+    def _recent_look_down_fire_lock(self) -> dict | None:
+        fire = self._current_fire_lock()
+        if fire is None:
+            return None
+        if str(fire.get("camera_mode", "FORWARD")).upper() != "LOOK_DOWN":
+            return None
+        if self._last_fire_s < 0.0:
+            return None
+        if self._now_s() - self._last_fire_s > float(self.get_parameter("look_down_fire_servo_memory_s").value):
+            return None
+        return fire
+
+    def _is_look_down_fire_measurement(self, fire: dict) -> bool:
+        if str(fire.get("camera_mode", "FORWARD")).upper() != "LOOK_DOWN":
+            return False
+        if float(fire.get("confidence", 0.0)) <= 0.0:
+            return False
+        if int(fire.get("image_width", 0)) <= 0 or int(fire.get("image_height", 0)) <= 0:
+            return False
+        return float(fire.get("age_s", float("inf"))) <= float(
+            self.get_parameter("fire_detection_max_age_s").value
+        )
+
+    def _look_down_fire_measurement_for_request(self, request_id: int | None) -> dict | None:
+        fire = self._last_look_down_fire_measurement
+        if not fire or request_id is None:
+            return None
+        if int(fire.get("request_id", 0)) != int(request_id):
+            return None
+        return self._recent_look_down_fire_measurement()
+
+    def _recent_look_down_fire_measurement(self) -> dict | None:
+        fire = self._last_look_down_fire_measurement
+        if not fire or not self._is_look_down_fire_measurement(fire):
+            return None
+        if self._last_look_down_fire_measurement_s < 0.0:
+            return None
+        if self._now_s() - self._last_look_down_fire_measurement_s > float(
+            self.get_parameter("look_down_fire_servo_memory_s").value
+        ):
+            return None
+        return fire
+
     def _live_fire_lock(self) -> dict | None:
         if not bool(self._fire.get("valid", False)):
             return None
@@ -1186,24 +1273,26 @@ class MissionManagerNode(Node):
         bottom_fraction = float(fire.get("bbox_bottom_y", 0.0)) / image_height
         return bottom_fraction >= float(self.get_parameter("fire_visual_servo_min_bottom_fraction").value)
 
-    def _forward_fire_ready_for_overhead_check(self) -> bool:
-        fire = self._live_fire_lock()
-        if fire is None:
-            return False
-        if str(fire.get("camera_mode", "FORWARD")).upper() == "LOOK_DOWN":
-            return False
-        image_height = max(1.0, float(fire.get("image_height", 1)))
-        bottom_fraction = float(fire.get("bbox_bottom_y", 0.0)) / image_height
-        center_y = float(fire.get("bbox_center_y", 0.0))
-        height_fraction = max(0.0, 2.0 * (float(fire.get("bbox_bottom_y", 0.0)) - center_y) / image_height)
-        return (
-            abs(float(fire.get("image_error_x", 1.0))) <= float(self.get_parameter("fire_center_error_threshold").value)
-            and bottom_fraction >= float(self.get_parameter("fire_release_min_bottom_fraction").value)
-            and height_fraction >= float(self.get_parameter("fire_release_min_height_fraction").value)
-        )
-
     def _overhead_release_ready(self) -> bool:
-        return bool(self._overhead.get("valid", False))
+        return self._thermal_release_ready() or bool(self._overhead.get("valid", False))
+
+    def _release_ready(self) -> bool:
+        return self._overhead_release_ready()
+
+    def _live_thermal_alignment(self) -> dict | None:
+        if not bool(self._thermal.get("detected", False)):
+            return None
+        if self._last_thermal_s < 0.0:
+            return None
+        if self._now_s() - self._last_thermal_s > float(self.get_parameter("thermal_alignment_max_age_s").value):
+            return None
+        thermal = dict(self._thermal)
+        thermal["source"] = "thermal"
+        return thermal
+
+    def _thermal_release_ready(self) -> bool:
+        thermal = self._live_thermal_alignment()
+        return thermal is not None and bool(thermal.get("valid", False))
 
     def _trim_seen_times(self, seen_times: list[float], window_s: float) -> None:
         cutoff = self._now_s() - window_s

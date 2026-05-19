@@ -26,6 +26,7 @@ def generate_launch_description():
                 prefix=detector_prefix,
             ),
             Node(package="firewatch_mission", executable="firewatch_target_tracker", parameters=[mission_config], output="screen"),
+            Node(package="firewatch_mission", executable="firewatch_thermal_tracker", parameters=[mission_config], output="screen"),
             Node(package="firewatch_mission", executable="firewatch_obstacle_avoidance", parameters=[mission_config], output="screen"),
             Node(package="firewatch_mission", executable="firewatch_gazebo_bearing_visualizer", parameters=[mission_config], output="screen"),
             Node(package="firewatch_mission", executable="firewatch_gimbal_controller", parameters=[mission_config], output="screen"),

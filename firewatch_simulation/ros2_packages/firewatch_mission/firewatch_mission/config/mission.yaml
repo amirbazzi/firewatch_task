@@ -14,7 +14,7 @@ firewatch_mission_manager:
     smoke_recovery_timeout_s: 10.0
     smoke_detection_max_age_s: 1.5
     detector_request_interval_s: 2.5
-    camera_hfov_deg: 90.0
+    camera_hfov_deg: 114.59155902616465
     airborne_altitude_fraction: 0.85
     smoke_memory_s: 22.0
     smoke_bearing_update_alpha: 0.35
@@ -31,7 +31,7 @@ firewatch_mission_manager:
     smoke_source_bottom_fraction: 0.45
     smoke_source_area_fraction: 0.018
     smoke_source_hold_s: 1.0
-    fire_confirm_count: 2
+    fire_confirm_count: 1
     fire_confirm_window_s: 8.0
     fire_search_fallback_count: 2
     fire_search_fallback_window_s: 30.0
@@ -39,9 +39,12 @@ firewatch_mission_manager:
     fire_detection_max_age_s: 1.5
     fire_center_error_threshold: 0.22
     fire_center_max_correction_deg: 8.0
+    look_down_fire_servo_memory_s: 1.2
+    look_down_no_fire_hold_s: 1.5
+    look_down_bearing_step_s: 1.0
+    look_down_bearing_step_speed_m_s: 0.35
+    thermal_alignment_max_age_s: 0.8
     fire_visual_servo_min_bottom_fraction: 0.45
-    fire_release_min_height_fraction: 0.45
-    fire_release_min_bottom_fraction: 0.88
     hover_hold_s: 1.2
     payload_release_timeout_s: 8.0
     complete_land_timeout_s: 8.0
@@ -102,7 +105,7 @@ firewatch_gazebo_bearing_visualizer:
 
 firewatch_target_tracker:
   ros__parameters:
-    camera_hfov_deg: 90.0
+    camera_hfov_deg: 114.59155902616465
     smoke_filter_alpha: 0.25
     smoke_gate_deg: 35.0
     smoke_stability_window_s: 12.0
@@ -112,12 +115,29 @@ firewatch_target_tracker:
     smoke_min_bottom_fraction: 0.05
     smoke_min_area_fraction: 0.002
     fire_edge_reject_fraction: 0.08
-    fire_min_confidence: 0.20
+    fire_min_confidence: 0.05
     fire_min_height_fraction: 0.10
     fire_min_area_fraction: 0.0015
     max_detection_age_s: 1.5
     overhead_error_threshold: 0.18
     overhead_hold_s: 1.2
+
+firewatch_thermal_tracker:
+  ros__parameters:
+    image_topic: /firewatch/thermal/image_raw
+    alignment_topic: /firewatch/target/thermal_alignment
+    debug_save_dir: /home/adamhaz/firewatch_debug/thermal_frames
+    debug_save_interval_s: 1.0
+    debug_save_max_images: 150
+    thermal_resolution_k_per_unit: 0.02
+    min_temperature_k: 500.0
+    min_contrast_k: 80.0
+    hot_threshold_fraction: 0.70
+    hot_threshold_min_delta_k: 60.0
+    min_area_fraction: 0.001
+    max_area_fraction: 0.35
+    center_error_threshold: 0.16
+    overhead_hold_s: 1.0
 
 firewatch_suppression:
   ros__parameters:

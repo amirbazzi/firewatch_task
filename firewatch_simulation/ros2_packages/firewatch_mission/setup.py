@@ -31,6 +31,7 @@ setup(
             "firewatch_offboard_commander = firewatch_mission.px4.offboard_commander_node:main",
             "firewatch_detector = firewatch_mission.perception.detector_node:main",
             "firewatch_target_tracker = firewatch_mission.perception.target_tracker_node:main",
+            "firewatch_thermal_tracker = firewatch_mission.perception.thermal_tracker_node:main",
             "firewatch_obstacle_avoidance = firewatch_mission.navigation.obstacle_avoidance_node:main",
             "firewatch_gimbal_controller = firewatch_mission.gimbal.gimbal_controller_node:main",
             "firewatch_mission_manager = firewatch_mission.mission.mission_manager_node:main",

@@ -14,7 +14,14 @@ def image_error(center_px: float, size_px: int) -> float:
 
 
 def horizontal_image_angle(error_x: float, hfov_rad: float) -> float:
-    return clamp(error_x, -1.0, 1.0) * hfov_rad / 2.0
+    """Convert normalized image x error to a camera-frame horizontal angle.
+
+    The rendered Gazebo camera is a perspective/pinhole camera.  Normalized
+    image displacement is therefore proportional to tan(angle), not angle.
+    The linear approximation is only reasonable for narrow fields of view.
+    """
+    half_fov = max(0.0, min(math.pi * 0.499, float(hfov_rad) * 0.5))
+    return math.atan(clamp(error_x, -1.0, 1.0) * math.tan(half_fov))
 
 
 def image_error_to_ned_bearing(heading_ned_rad: float, error_x: float, hfov_rad: float) -> float:

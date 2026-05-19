@@ -3,7 +3,7 @@ from rclpy.parameter import Parameter
 
 from firewatch_mission.mission.mission_manager_node import MissionManagerNode
 from firewatch_mission.mission.state_machine import MissionState
-from firewatch_mission.msg_like.types import encode_std
+from firewatch_mission.msg_like.types import decode_std, encode_std
 
 
 def test_fire_search_fallback_keeps_sparse_fire_sightings():
@@ -170,25 +170,103 @@ def test_follow_refines_locked_course_from_live_smoke():
         rclpy.shutdown()
 
 
-def test_hover_requires_downward_overhead_alignment_before_release():
+def test_hover_releases_from_centered_look_down_fire():
     rclpy.init()
     node = MissionManagerNode()
     try:
         fake_time_s = 10.0
         node._now_s = lambda: fake_time_s
-        node.set_parameters([Parameter("hover_hold_s", Parameter.Type.DOUBLE, 1.0)])
+        node.set_parameters(
+            [
+                Parameter("hover_hold_s", Parameter.Type.DOUBLE, 1.0),
+                Parameter("fire_confirm_count", Parameter.Type.INTEGER, 1),
+            ]
+        )
         node._state = MissionState.HOVER_OVER_FIRE
         node._hover_started_s = 8.0
-        node._overhead = {"valid": False}
-
-        node._hover_step()
-
-        assert node._state == MissionState.HOVER_OVER_FIRE
-
         node._overhead = {"valid": True}
+        node._fire = {
+            "valid": True,
+            "age_s": 0.0,
+            "camera_mode": "LOOK_DOWN",
+            "fire_base_visible": True,
+            "image_error_x": 0.02,
+            "image_error_y": 0.01,
+            "bbox_center_y": 60.0,
+            "bbox_bottom_y": 90.0,
+            "image_height": 100,
+        }
+        node._last_fire_s = fake_time_s
+        node._fire_seen_times = [fake_time_s]
+
         node._hover_step()
 
         assert node._state == MissionState.RELEASE_PAYLOAD
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_look_down_centers_on_thermal_alignment_without_release():
+    rclpy.init()
+    node = MissionManagerNode()
+    try:
+        fake_time_s = 10.0
+        node._now_s = lambda: fake_time_s
+        velocity_commands = []
+        node._velocity_pub.publish = lambda msg: velocity_commands.append(decode_std(msg))
+        node._state = MissionState.VISUAL_SERVO_TO_FIRE
+        node._vehicle = {"heading_ned_rad": 0.0}
+        node._overhead = {"valid": False}
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": True,
+                    "valid": False,
+                    "image_error_x": -0.58,
+                    "image_error_y": 0.20,
+                    "source": "thermal",
+                }
+            )
+        )
+
+        node._visual_servo_step()
+
+        assert node._state == MissionState.VISUAL_SERVO_TO_FIRE
+        assert velocity_commands
+        vx, vy, vz = velocity_commands[-1]["velocity"]
+        assert vx < 0.0
+        assert vy < 0.0
+        assert vz == 0.0
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_look_down_releases_from_stable_thermal_alignment():
+    rclpy.init()
+    node = MissionManagerNode()
+    try:
+        fake_time_s = 10.0
+        node._now_s = lambda: fake_time_s
+        node._state = MissionState.VISUAL_SERVO_TO_FIRE
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": True,
+                    "valid": True,
+                    "centered": True,
+                    "image_error_x": 0.01,
+                    "image_error_y": -0.02,
+                    "stable_s": 1.2,
+                    "source": "thermal",
+                }
+            )
+        )
+
+        node._visual_servo_step()
+
+        assert node._state == MissionState.HOVER_OVER_FIRE
     finally:
         node.destroy_node()
         rclpy.shutdown()

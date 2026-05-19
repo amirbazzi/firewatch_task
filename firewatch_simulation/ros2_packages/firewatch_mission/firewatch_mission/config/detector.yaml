@@ -3,14 +3,17 @@ firewatch_detector:
     image_size: 320
     max_fps: 0.5
     confidence_smoke: 0.04
-    confidence_fire: 0.12
+    confidence_fire: 0.05
     iou: 0.45
     device: cpu
     model_id: LK-ROBOTICS/nxp-sf-yolo11n-balanced
     model_path: ""
-    debug_save_dir: ""
-    debug_save_interval_s: 1.0
-    debug_save_max_images: 0
+    debug_save_dir: /home/adamhaz/firewatch_debug/gimbal_frames
+    debug_save_interval_s: 0.0
+    debug_save_max_images: 500
+    debug_save_raw_images: true
+    debug_draw_bearing: true
+    camera_hfov_deg: 114.59155902616465
     torch_num_threads: 1
     opencv_num_threads: 1
     camera_topic: /firewatch/camera/image_raw

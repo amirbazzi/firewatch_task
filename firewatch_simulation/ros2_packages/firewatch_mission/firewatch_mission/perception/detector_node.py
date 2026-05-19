@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 import os
 import sys
@@ -21,6 +22,9 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
+from firewatch_mission.common.geometry import horizontal_image_angle
+from firewatch_mission.common.geometry import image_error
+from firewatch_mission.common.geometry import image_error_to_ned_bearing
 from firewatch_mission.msg_like.types import Detection
 from firewatch_mission.msg_like.types import DetectionArray
 from firewatch_mission.msg_like.types import decode_std
@@ -41,6 +45,9 @@ class DetectorNode(Node):
         self.declare_parameter("debug_save_dir", "")
         self.declare_parameter("debug_save_interval_s", 1.0)
         self.declare_parameter("debug_save_max_images", 0)
+        self.declare_parameter("debug_save_raw_images", True)
+        self.declare_parameter("debug_draw_bearing", True)
+        self.declare_parameter("camera_hfov_deg", 90.0)
         self.declare_parameter("torch_num_threads", 1)
         self.declare_parameter("opencv_num_threads", 1)
         self.declare_parameter("camera_topic", "/firewatch/camera/image_raw")
@@ -85,6 +92,14 @@ class DetectorNode(Node):
             f"imgsz={self._detector.image_size}, max_fps={1.0 / self._min_interval_s:.1f}, "
             f"camera_subscription={self.get_parameter('camera_subscription').value}"
         )
+        debug_save_dir = str(self.get_parameter("debug_save_dir").value).strip()
+        if debug_save_dir:
+            self.get_logger().info(
+                "Detector debug image capture enabled: "
+                f"dir={Path(debug_save_dir).expanduser()}, "
+                f"max_images={int(self.get_parameter('debug_save_max_images').value)}, "
+                f"raw={bool(self.get_parameter('debug_save_raw_images').value)}"
+            )
 
     @property
     def _persistent_camera_subscription(self) -> bool:
@@ -222,7 +237,16 @@ class DetectorNode(Node):
                 )
             )
             self._frames_published += 1
-            self._maybe_save_debug_frame(frame_bgr, detections, stamp_s, (perf_counter() - started) * 1000.0)
+            self._maybe_save_debug_frame(
+                frame_bgr,
+                detections,
+                stamp_s,
+                (perf_counter() - started) * 1000.0,
+                request_id=request_id,
+                requested_heading_ned_rad=requested_heading_ned_rad,
+                camera_mode=camera_mode,
+                context=context,
+            )
             self._maybe_log_diagnostic(stamp_s, detections, (perf_counter() - started) * 1000.0)
         except Exception as exc:
             self.get_logger().error(f"Detector inference failed: {exc}")
@@ -242,7 +266,18 @@ class DetectorNode(Node):
             f"last_inference_ms={inference_ms:.1f}"
         )
 
-    def _maybe_save_debug_frame(self, frame_bgr: np.ndarray, detections: list[Detection], stamp_s: float, inference_ms: float) -> None:
+    def _maybe_save_debug_frame(
+        self,
+        frame_bgr: np.ndarray,
+        detections: list[Detection],
+        stamp_s: float,
+        inference_ms: float,
+        *,
+        request_id: int,
+        requested_heading_ned_rad: float,
+        camera_mode: str,
+        context: str,
+    ) -> None:
         save_dir_param = str(self.get_parameter("debug_save_dir").value).strip()
         if not save_dir_param:
             return
@@ -260,43 +295,53 @@ class DetectorNode(Node):
             self.get_logger().warning(f"Could not create detector debug directory {save_dir}: {exc}")
             return
 
-        annotated = frame_bgr.copy()
-        for detection in detections:
-            x1, y1, x2, y2 = (int(round(v)) for v in detection.bbox_xyxy)
-            color = (180, 180, 180) if detection.label == "smoke" else (0, 80, 255)
-            cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
-            cv2.putText(
-                annotated,
-                f"{detection.label} {detection.confidence:.2f}",
-                (x1, max(14, y1 - 5)),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.45,
-                color,
-                1,
-                cv2.LINE_AA,
-            )
+        hfov_rad = math.radians(float(self.get_parameter("camera_hfov_deg").value))
+        draw_bearing = bool(self.get_parameter("debug_draw_bearing").value)
+        annotated = _annotate_debug_frame(
+            frame_bgr,
+            detections,
+            requested_heading_ned_rad=requested_heading_ned_rad,
+            camera_mode=camera_mode,
+            context=context,
+            hfov_rad=hfov_rad,
+            draw_bearing=draw_bearing,
+        )
 
         index = self._debug_saved_count + 1
         stem = f"detector_{index:04d}_{int(stamp_s * 1000):013d}"
-        image_path = save_dir / f"{stem}.jpg"
+        raw_image_path = save_dir / f"{stem}_raw.jpg"
+        annotated_image_path = save_dir / f"{stem}_annotated.jpg"
         meta_path = save_dir / f"{stem}.json"
+        bearing_source = _select_bearing_detection(detections)
         metadata = {
             "stamp_s": stamp_s,
             "inference_ms": inference_ms,
+            "request_id": request_id,
+            "camera_mode": camera_mode,
+            "context": context,
+            "requested_heading_ned_rad": requested_heading_ned_rad,
+            "requested_heading_ned_deg": math.degrees(requested_heading_ned_rad),
+            "camera_hfov_deg": math.degrees(hfov_rad),
+            "raw_image": raw_image_path.name if bool(self.get_parameter("debug_save_raw_images").value) else None,
+            "annotated_image": annotated_image_path.name,
             "image_width": int(frame_bgr.shape[1]),
             "image_height": int(frame_bgr.shape[0]),
             "detections": [
-                {
-                    "label": item.label,
-                    "confidence": item.confidence,
-                    "bbox_xyxy": list(item.bbox_xyxy),
-                }
+                _detection_metadata(
+                    item,
+                    requested_heading_ned_rad=requested_heading_ned_rad,
+                    hfov_rad=hfov_rad,
+                    is_bearing_source=item is bearing_source,
+                )
                 for item in detections
             ],
         }
         try:
-            if not cv2.imwrite(str(image_path), annotated):
-                self.get_logger().warning(f"Could not write detector debug image {image_path}")
+            if bool(self.get_parameter("debug_save_raw_images").value) and not cv2.imwrite(str(raw_image_path), frame_bgr):
+                self.get_logger().warning(f"Could not write detector raw debug image {raw_image_path}")
+                return
+            if not cv2.imwrite(str(annotated_image_path), annotated):
+                self.get_logger().warning(f"Could not write detector annotated debug image {annotated_image_path}")
                 return
             meta_path.write_text(json.dumps(metadata, indent=2, sort_keys=True), encoding="utf-8")
         except OSError as exc:
@@ -305,6 +350,117 @@ class DetectorNode(Node):
 
         self._last_debug_save_s = stamp_s
         self._debug_saved_count = index
+
+
+def _annotate_debug_frame(
+    frame_bgr: np.ndarray,
+    detections: list[Detection],
+    *,
+    requested_heading_ned_rad: float,
+    camera_mode: str,
+    context: str,
+    hfov_rad: float,
+    draw_bearing: bool,
+) -> np.ndarray:
+    annotated = frame_bgr.copy()
+    height, width = annotated.shape[:2]
+    center_x = width // 2
+    cv2.line(annotated, (center_x, 0), (center_x, height - 1), (255, 180, 0), 1)
+    cv2.putText(
+        annotated,
+        f"camera {math.degrees(requested_heading_ned_rad):.1f}deg {camera_mode} {context}".strip(),
+        (8, 18),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.45,
+        (255, 180, 0),
+        1,
+        cv2.LINE_AA,
+    )
+
+    bearing_source = _select_bearing_detection(detections)
+    for detection in detections:
+        x1, y1, x2, y2 = _clamped_bbox(detection, width, height)
+        color = (180, 180, 180) if detection.label == "smoke" else (0, 80, 255)
+        thickness = 3 if detection is bearing_source else 2
+        cv2.rectangle(annotated, (x1, y1), (x2, y2), color, thickness)
+        cv2.putText(
+            annotated,
+            f"{detection.label} {detection.confidence:.2f}",
+            (x1, max(34, y1 - 5)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            color,
+            1,
+            cv2.LINE_AA,
+        )
+
+    if draw_bearing and bearing_source is not None:
+        center = _bbox_center(bearing_source)
+        target = (int(round(center[0])), int(round(center[1])))
+        origin = (center_x, height - 1)
+        cv2.arrowedLine(annotated, origin, target, (0, 255, 255), 2, tipLength=0.08)
+        error_x = image_error(center[0], width)
+        bearing = image_error_to_ned_bearing(requested_heading_ned_rad, error_x, hfov_rad)
+        cv2.line(annotated, (target[0], 0), (target[0], height - 1), (0, 255, 255), 1)
+        cv2.putText(
+            annotated,
+            f"{bearing_source.label} bearing {math.degrees(bearing):.1f}deg err_x={error_x:.3f}",
+            (8, 38),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (0, 255, 255),
+            1,
+            cv2.LINE_AA,
+        )
+    return annotated
+
+
+def _detection_metadata(
+    detection: Detection,
+    *,
+    requested_heading_ned_rad: float,
+    hfov_rad: float,
+    is_bearing_source: bool,
+) -> dict[str, float | int | str | bool | list[float]]:
+    center_x, center_y = _bbox_center(detection)
+    error_x = image_error(center_x, detection.image_width)
+    horizontal_angle_rad = horizontal_image_angle(error_x, hfov_rad)
+    bearing_ned_rad = image_error_to_ned_bearing(requested_heading_ned_rad, error_x, hfov_rad)
+    return {
+        "label": detection.label,
+        "confidence": detection.confidence,
+        "bbox_xyxy": list(detection.bbox_xyxy),
+        "bbox_center_x": center_x,
+        "bbox_center_y": center_y,
+        "image_error_x": error_x,
+        "horizontal_angle_rad": horizontal_angle_rad,
+        "horizontal_angle_deg": math.degrees(horizontal_angle_rad),
+        "measured_bearing_ned_rad": bearing_ned_rad,
+        "measured_bearing_ned_deg": math.degrees(bearing_ned_rad),
+        "is_bearing_source": is_bearing_source,
+    }
+
+
+def _select_bearing_detection(detections: list[Detection]) -> Detection | None:
+    candidates = [item for item in detections if item.label in ("fire", "smoke")]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: ((1 if item.label == "fire" else 0), item.confidence))
+
+
+def _bbox_center(detection: Detection) -> tuple[float, float]:
+    x1, y1, x2, y2 = detection.bbox_xyxy
+    return ((x1 + x2) * 0.5, (y1 + y2) * 0.5)
+
+
+def _clamped_bbox(detection: Detection, width: int, height: int) -> tuple[int, int, int, int]:
+    x1, y1, x2, y2 = (int(round(v)) for v in detection.bbox_xyxy)
+    return (
+        max(0, min(width - 1, x1)),
+        max(0, min(height - 1, y1)),
+        max(0, min(width - 1, x2)),
+        max(0, min(height - 1, y2)),
+    )
 
 
 def _normalize_label(label: str) -> str:
