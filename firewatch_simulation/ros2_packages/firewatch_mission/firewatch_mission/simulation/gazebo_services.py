@@ -1,3 +1,5 @@
+"""Small Gazebo transport adapter used by the simulation suppression node."""
+
 from __future__ import annotations
 
 import base64
@@ -25,6 +27,7 @@ class GazeboSuppressionAdapter:
         fire_collision_name: str = "fire_body_collision",
         fire_contact_sensor_name: str = "fire_body_contact_sensor",
         fire_contact_topic: str = "auto",
+        suppressed_fire_pose: tuple[float, float, float] | None = None,
     ) -> None:
         self._logger = logger
         self._world_name = world_name
@@ -33,6 +36,7 @@ class GazeboSuppressionAdapter:
         self._fire_collision_name = fire_collision_name
         self._fire_contact_sensor_name = fire_contact_sensor_name
         self._preferred_contact_topic = fire_contact_topic
+        self._suppressed_fire_pose = suppressed_fire_pose
         self._node = GzNode()
         self._contact_topic: str | None = None
         self._lock = threading.Lock()
@@ -83,10 +87,9 @@ class GazeboSuppressionAdapter:
         self._last_payload_world_pose = (world_x, world_y, world_z)
         radius = max(0.25, radius_m)
         inertia = 0.4 * mass_kg * radius * radius
-        burst_collision = ""
         burst_visual = ""
         if burst_bearing_rad is not None and math.isfinite(burst_bearing_rad) and burst_length_m > 0.25:
-            burst_collision, burst_visual = _powder_burst_sdf(
+            burst_visual = _powder_burst_visual_sdf(
                 burst_bearing_rad, burst_length_m, burst_lateral_spread_m, radius
             )
         sdf = f"""<?xml version="1.0" ?>
@@ -104,7 +107,7 @@ class GazeboSuppressionAdapter:
       </inertial>
       <collision name="payload_collision">
         <geometry><sphere><radius>{radius:.4f}</radius></sphere></geometry>
-      </collision>{burst_collision}
+      </collision>
       <visual name="payload_visual">
         <geometry><sphere><radius>{radius:.4f}</radius></sphere></geometry>
         <material>
@@ -122,35 +125,13 @@ class GazeboSuppressionAdapter:
         contact_position: tuple[float, float, float] | None,
         timeout_ms: int = 2000,
     ) -> bool:
-        pose = contact_position or self._last_payload_world_pose
+        pose = self._suppressed_fire_pose or contact_position or self._last_payload_world_pose
         if pose is None:
             self._logger.warning("Cannot spawn blue suppression marker without a payload/contact pose.")
             return False
         world_x, world_y, _ = pose
         self._remove_fire_model(timeout_ms)
-        sdf = """<?xml version="1.0" ?>
-<sdf version="1.9">
-  <model name="firewatch_fire_suppressed_blue">
-    <static>true</static>
-    <link name="suppressed_fire_link">
-      <visual name="blue_suppression_ground">
-        <pose>0 0 0.03 0 0 0</pose>
-        <geometry><cylinder><radius>2.55</radius><length>0.06</length></cylinder></geometry>
-        <material><ambient>0.015 0.08 0.22 1</ambient><diffuse>0.02 0.18 0.58 1</diffuse><emissive>0 0.08 0.32 1</emissive></material>
-      </visual>
-      <visual name="blue_suppression_body">
-        <pose>0 0 1.55 0 0 0</pose>
-        <geometry><cone><radius>1.95</radius><length>3.10</length></cone></geometry>
-        <material><ambient>0.02 0.18 0.55 0.92</ambient><diffuse>0.04 0.34 1 0.92</diffuse><emissive>0 0.18 0.75 1</emissive></material>
-      </visual>
-      <visual name="blue_suppression_cloud">
-        <pose>0 0 3.1 0 0 0</pose>
-        <geometry><sphere><radius>1.8</radius></sphere></geometry>
-        <material><ambient>0.12 0.35 0.70 0.54</ambient><diffuse>0.24 0.58 1 0.54</diffuse><emissive>0.02 0.14 0.42 1</emissive></material>
-      </visual>
-    </link>
-  </model>
-</sdf>"""
+        sdf = _suppressed_fire_sdf()
         return self._spawn_sdf("firewatch_fire_suppressed_blue", sdf, world_x, world_y, 0.0, timeout_ms)
 
     def _select_contact_topic(self, topics: list[str]) -> str | None:
@@ -289,13 +270,12 @@ raise SystemExit(0 if ok and response.data else 2)
         return bool(ok and response.data)
 
 
-def _powder_burst_sdf(
+def _powder_burst_visual_sdf(
     bearing_rad: float,
     length_m: float,
     lateral_spread_m: float,
     payload_radius_m: float,
-) -> tuple[str, str]:
-    collision = ""
+) -> str:
     visual = ""
     powder_radius = max(1.2, min(payload_radius_m * 0.75, 2.7))
     step = max(powder_radius * 0.95, 1.2)
@@ -311,15 +291,75 @@ def _powder_burst_sdf(
         for lateral, suffix in offsets:
             dx = distance * cos_bearing - lateral * sin_bearing
             dy = distance * sin_bearing + lateral * cos_bearing
-            collision += f"""
-      <collision name="{suffix}_collision">
-        <pose>{dx:.4f} {dy:.4f} 0 0 0 0</pose>
-        <geometry><sphere><radius>{radius:.4f}</radius></sphere></geometry>
-      </collision>"""
             visual += f"""
       <visual name="{suffix}_visual">
         <pose>{dx:.4f} {dy:.4f} 0 0 0 0</pose>
         <geometry><sphere><radius>{radius:.4f}</radius></sphere></geometry>
         <material><ambient>0.86 0.88 0.82 0.55</ambient><diffuse>0.94 0.95 0.88 0.55</diffuse></material>
       </visual>"""
-    return collision, visual
+    return visual
+
+
+def _suppressed_fire_sdf() -> str:
+    """Cold replacement for the active fire after payload contact.
+
+    The active fire model is intentionally removed so the smoke plume disappears
+    and the thermal camera no longer sees the hot flame visuals.  This
+    replacement keeps the same ground footprint and flame/log silhouette, but
+    all visible material is grey-blue and all thermal surfaces are ambient-cold.
+    """
+
+    cold_material = """
+        <material>
+          <ambient>0.10 0.16 0.20 1</ambient>
+          <diffuse>0.18 0.28 0.34 1</diffuse>
+          <specular>0.03 0.05 0.06 1</specular>
+          <emissive>0.00 0.03 0.05 1</emissive>
+        </material>
+        <plugin filename="gz-sim-thermal-system" name="gz::sim::systems::Thermal">
+          <temperature>300</temperature>
+        </plugin>"""
+    dark_material = """
+        <material>
+          <ambient>0.045 0.055 0.060 1</ambient>
+          <diffuse>0.080 0.095 0.100 1</diffuse>
+          <specular>0.015 0.018 0.020 1</specular>
+          <emissive>0.00 0.01 0.015 1</emissive>
+        </material>
+        <plugin filename="gz-sim-thermal-system" name="gz::sim::systems::Thermal">
+          <temperature>300</temperature>
+        </plugin>"""
+    visuals = [
+        ("scorched_ground", "0 0 0.015 0 0 0", "<plane><normal>0 0 1</normal><size>8.5 8.5</size></plane>", dark_material),
+        ("ember_bed_outer", "0 0 0.055 0 0 0", "<cylinder><radius>2.15</radius><length>0.11</length></cylinder>", dark_material),
+        ("ember_bed_core", "0.10 -0.05 0.13 0 0 0", "<cylinder><radius>1.20</radius><length>0.13</length></cylinder>", cold_material),
+        ("charred_log_a", "0.00 -0.28 0.24 1.5708 0 0.22", "<cylinder><radius>0.18</radius><length>3.55</length></cylinder>", dark_material),
+        ("charred_log_b", "-0.16 0.30 0.25 1.5708 0 1.80", "<cylinder><radius>0.16</radius><length>3.25</length></cylinder>", dark_material),
+        ("charred_log_c", "0.14 0.08 0.28 1.5708 0 2.72", "<cylinder><radius>0.13</radius><length>2.90</length></cylinder>", dark_material),
+        ("cooled_flame_outer_back", "-0.42 0.12 2.05 0.02 -0.06 -0.20", "<cone><radius>1.45</radius><length>4.10</length></cone>", cold_material),
+        ("cooled_flame_outer_right", "0.54 -0.18 1.86 -0.03 0.08 0.35", "<cone><radius>1.30</radius><length>3.72</length></cone>", cold_material),
+        ("cooled_flame_outer_left", "-0.72 -0.22 1.68 0.05 0.06 -0.70", "<cone><radius>1.12</radius><length>3.35</length></cone>", cold_material),
+        ("cooled_flame_mid_center", "0.06 -0.02 2.28 -0.02 0.03 0.12", "<cone><radius>1.02</radius><length>4.55</length></cone>", cold_material),
+        ("cooled_flame_mid_front", "0.34 -0.48 1.45 0.04 -0.05 0.60", "<cone><radius>0.72</radius><length>2.90</length></cone>", cold_material),
+        ("cooled_flame_mid_rear", "-0.10 0.52 1.35 -0.05 0.04 -0.42", "<cone><radius>0.70</radius><length>2.70</length></cone>", cold_material),
+        ("cooled_flame_inner_tall", "0.02 -0.04 1.92 0.02 0.02 0", "<cone><radius>0.54</radius><length>3.85</length></cone>", cold_material),
+    ]
+    visual_sdf = "\n".join(
+        f"""
+      <visual name="{name}">
+        <pose>{pose}</pose>
+        <cast_shadows>false</cast_shadows>
+        <geometry>{geometry}</geometry>
+{material}
+      </visual>"""
+        for name, pose, geometry, material in visuals
+    )
+    return f"""<?xml version="1.0" ?>
+<sdf version="1.9">
+  <model name="firewatch_fire_suppressed_blue">
+    <static>true</static>
+    <link name="suppressed_fire_link">
+{visual_sdf}
+    </link>
+  </model>
+</sdf>"""

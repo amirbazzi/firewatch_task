@@ -1,17 +1,30 @@
 # FireWatch PX4/Gazebo/ROS 2 Simulation
 
-This bundle contains the code and assets needed to run the fire-search mission:
+This bundle contains the code and assets needed to run the autonomous fire-search mission:
 
 - A ROS 2 Python package, `px4_spiral_mission`, with `fire_search_mission`.
 - A CPU YOLO fire/smoke detector package, `firewatch_yolo`.
 - A PX4 Gazebo world, `firewatch`, and the realistic `firewatch_fire` model.
 - A PX4 `gz_x500_gimbal` airframe and custom `x500_gimbal` model with a front gimbal camera plus planar lidar for obstacle avoidance.
 - Helper scripts to install assets, run PX4 SITL, and run the mission.
-- A new modular ROS 2 package, `firewatch_mission`, that splits PX4 commanding,
+- A modular ROS 2 package, `firewatch_mission`, that splits PX4 commanding,
   perception, tracking, LiDAR avoidance, mission state, gimbal mode handling,
   and simulated suppression into separate nodes.
 
-The mission climbs, rotates until fire/smoke is detected, stops rotating, follows the smoke bearing while avoiding high walls with planar lidar, visually centers the fire when it is reacquired, servo-controls over the fire, verifies stable visual hover, releases an extinguisher powder cloud, and marks suppression successful when the payload contacts the fire body.
+The mission climbs, scans for smoke with the gimbal camera, locks a smoke bearing from image geometry, follows that bearing while planning around walls from 360-degree LiDAR, switches to thermal look-down centering when fire is detected, releases a simulated payload only after stable thermal alignment, verifies that the hot region cools, and then lands. It does not use preconfigured fire coordinates or corridor waypoints.
+
+## Mission Phases
+
+1. `takeoff`: PX4 offboard control arms the vehicle and climbs to the configured search altitude.
+2. `search_smoke`: The gimbal points forward and the vehicle sweeps yaw in fixed steps. The detector is triggered only after each step settles.
+3. `acquire_smoke`: Smoke detections are centered in the image. The locked bearing is the drone heading when the plume is centered, not a world waypoint.
+4. `follow_smoke_bearing`: The obstacle-avoidance node uses LiDAR to plan local safe path segments toward the locked bearing. New smoke or fire observations may refine the course, but they are not required every frame.
+5. `visual_servo_to_fire`: Once fire is seen, the gimbal enters look-down mode and thermal alignment takes over. If the fire is not immediately visible below, the drone takes small bearing steps and stops between them.
+6. `hover_over_fire`: The drone holds a higher release altitude and waits for stable thermal centering.
+7. `release_payload`: The simulation adapter spawns the payload and verifies contact with the fire body.
+8. `verify_suppression`: The fire is replaced with a cold grey-blue burn footprint, the smoke column is removed, and the thermal tracker must observe cooldown before success.
+9. `land` / `complete`: The mission lands and writes a JSON summary.
+10. `failed`: Sustained major failures, such as takeoff timeout, smoke search timeout, payload failure, cooldown timeout, or a long blocked LiDAR plan, move the mission to a terminal failed state and write a summary.
 
 ## Tested Environment
 
@@ -85,33 +98,59 @@ cd firewatch_simulation
 ./scripts/run_fire_search_mission.sh
 ```
 
-To run the modular mission stack instead of the original monolithic prototype:
+To run the modular demo profile, including the Gazebo bearing visualizer and simulated suppression adapter:
 
 ```bash
 cd firewatch_simulation
-./scripts/run_modular_firewatch_mission.sh
+./scripts/run_firewatch_demo.sh
 ```
+
+The legacy wrapper remains available and accepts launch arguments:
+
+```bash
+./scripts/run_modular_firewatch_mission.sh debug_visualizer:=false simulation_suppression:=true
+```
+
+For an evaluation-style launch where simulator-only helpers are disabled by default:
+
+```bash
+./scripts/run_firewatch_eval.sh
+```
+
+In eval mode an external payload/suppression implementation must publish
+`/firewatch/payload/status`, because `simulation_suppression:=false` disables
+the Gazebo contact adapter.
 
 The modular stack keeps PX4 command publication isolated in
 `firewatch_offboard_commander`. Other nodes publish JSON semantic messages on
 `/firewatch/...` topics and never publish directly to `/fmu/in/...`. Its default
-launch uses `ros_gz_bridge` to bridge Gazebo camera and LiDAR topics into ROS 2.
+launch uses `ros_gz_bridge` to bridge Gazebo camera, thermal camera, and LiDAR
+topics into ROS 2.
 
 Expected success logs include:
 
 ```text
-Smoke cue locked; moving on the smoke bearing while avoiding obstacles.
-Obstacle planner mode: avoid
-Target detected; stopping search yaw for visual lock.
-Payload release gate satisfied by visual hover
-Suppression verified: powder payload contacted the fire body.
-Mission complete: suppression successful
+Smoke bearing locked: ...
+LiDAR plan selected: status=...
+Fire confirmed during bearing follow; switching to look-down fire centering.
+Thermal hot region: valid=True ...
+Payload release requested.
+Suppression verified by thermal cooldown.
+Mission state: complete
 ```
 
-The mission keeps normal stdout concise. To print per-second navigation, lidar, smoke, and bearing debug traces:
+Debug images and terminal summaries are written under:
+
+```text
+~/firewatch_debug/gimbal_frames
+~/firewatch_debug/thermal_frames
+~/firewatch_debug/mission_summaries
+```
+
+Clean those outputs before a run with:
 
 ```bash
-./scripts/run_fire_search_mission.sh --ros-args -p verbose_navigation_logs:=true
+./scripts/clean_firewatch_debug.sh
 ```
 
 ## Record a Video
@@ -137,15 +176,22 @@ On Ubuntu GNOME, the built-in recorder is the quickest option: press `Ctrl+Alt+S
 
 If you want a replayable Gazebo state log instead of a video, run Gazebo with `gz sim --record-path /path/to/logdir`, then play it back later with `gz sim --playback /path/to/logdir`. PX4's `make px4_sitl ...` wrapper does not expose that option directly, so screen recording is the simpler path for this mission.
 
+## Demo vs Evaluation
+
+- `firewatch_gazebo_bearing_visualizer` is a visualization aid only. It draws locked-bearing and LiDAR steering arrows in Gazebo and does not publish commands.
+- `firewatch_suppression` is the simulation adapter. It converts a payload release request into a Gazebo payload, contact check, cold fire replacement, and payload status. Its configured fire pose is used only to respawn the cooled visual at the original simulator fire location after contact. It is isolated behind `/firewatch/payload/...` topics so a real or evaluation-specific suppressor can replace it.
+- The mission manager treats payload failure, takeoff timeout, search timeout, blocked LiDAR planning, cooldown timeout, and landing timeout as terminal failures.
+
 ## Notes
 
-- The mission does not use a depth camera. The added 2D lidar is used only for wall avoidance, not for fire/smoke localization.
-- The fire world reference is logged for debugging but is not used for targeting or release.
-- Obstacle navigation is reactive: it follows the camera-derived smoke bearing and uses only local planar lidar sectors to choose clear directions.
-- The fire has a high smoke plume intended to stay visible above the simulated walls so the drone can start moving before the fire body is visible.
+- The mission does not use a depth camera. The 360-degree 2D LiDAR is used only for obstacle avoidance.
+- The fire world reference is not used for targeting or release.
+- Obstacle navigation follows the camera-derived bearing and plans local LiDAR path segments; it does not use corridor waypoints.
+- The fire has a visible smoke plume intended to let the drone acquire an initial bearing before the fire body is visible.
 - The detector weights are downloaded from Hugging Face on first use:
   `LK-ROBOTICS/nxp-sf-yolo11n-balanced`.
-- The powder payload is modeled as a physical cloud with a short forward burst along the current visual fire bearing, which is closer to a drone-mounted extinguisher than a perfectly vertical drop.
+- Thermal look-down alignment is used for final fire centering because the RGB detector is weak on overhead fire views.
+- After simulated suppression, the active fire is replaced by a cold grey-blue burn footprint and the smoke column is removed. Suppression is complete only after thermal cooldown is observed.
 - If Gazebo/PX4 was previously started with `sudo`, clean stale sockets before running as a normal user:
 
 ```bash

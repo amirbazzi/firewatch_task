@@ -1,3 +1,5 @@
+"""Simulated payload release and fire-contact verification node."""
+
 from __future__ import annotations
 
 import itertools
@@ -16,21 +18,31 @@ from firewatch_mission.simulation.gazebo_services import GazeboSuppressionAdapte
 
 
 class SuppressionNode(Node):
+    """Spawn a simulated payload and publish contact/cooldown status."""
+
     def __init__(self) -> None:
         super().__init__("firewatch_suppression")
         self.declare_parameter("world_name", "firewatch")
         self.declare_parameter("fire_model_name", "firewatch_fire")
-        self.declare_parameter("payload_sphere_radius_m", 3.5)
+        self.declare_parameter("payload_sphere_radius_m", 0.35)
         self.declare_parameter("payload_sphere_mass_kg", 0.6)
         self.declare_parameter("payload_drop_offset_m", 0.65)
         self.declare_parameter("payload_powder_burst_length_m", 5.0)
         self.declare_parameter("payload_powder_burst_lateral_spread_m", 0.75)
+        self.declare_parameter("suppressed_fire_world_x", 18.0)
+        self.declare_parameter("suppressed_fire_world_y", 0.0)
+        self.declare_parameter("suppressed_fire_world_z", 0.0)
         self.declare_parameter("verify_timeout_s", 8.0)
 
         self._adapter = GazeboSuppressionAdapter(
             self.get_logger(),
             world_name=str(self.get_parameter("world_name").value),
             fire_model_name=str(self.get_parameter("fire_model_name").value),
+            suppressed_fire_pose=(
+                float(self.get_parameter("suppressed_fire_world_x").value),
+                float(self.get_parameter("suppressed_fire_world_y").value),
+                float(self.get_parameter("suppressed_fire_world_z").value),
+            ),
         )
         self._attempts = 0
         self._state = "idle"
@@ -43,7 +55,7 @@ class SuppressionNode(Node):
 
     def _release_callback(self, msg: String) -> None:
         data = decode_std(msg)
-        if not bool(data.get("release", False)) or self._state in ("released", "waiting_contact", "success"):
+        if not bool(data.get("release", False)) or self._state in ("released", "waiting_contact", "cooling", "success"):
             return
         self._attempts += 1
         name = f"firewatch_payload_{next(self._name_counter)}"
@@ -74,8 +86,8 @@ class SuppressionNode(Node):
             hit, position = self._adapter.contact_result()
             if hit:
                 self._adapter.mark_fire_suppressed_blue(position)
-                self._state = "success"
-                self._publish_status(True, "payload contacted fire body")
+                self._state = "cooling"
+                self._publish_status(False, "payload contacted fire body; waiting for thermal cooldown")
                 return
             if self._now_s() - self._release_started_s > float(self.get_parameter("verify_timeout_s").value):
                 self._state = "failed"

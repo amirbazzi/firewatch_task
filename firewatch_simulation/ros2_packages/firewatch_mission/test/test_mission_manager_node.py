@@ -95,6 +95,37 @@ def test_waypoint_status_does_not_trigger_terminal_release():
         rclpy.shutdown()
 
 
+def test_sustained_blocked_lidar_status_fails_mission():
+    rclpy.init()
+    node = MissionManagerNode()
+    try:
+        fake_time_s = 100.0
+        node._now_s = lambda: fake_time_s
+        node.set_parameters([Parameter("blocked_path_timeout_s", Parameter.Type.DOUBLE, 2.0)])
+        node._state = MissionState.FOLLOW_SMOKE_BEARING
+        node._locked_smoke_bearing_rad = 0.0
+        node._avoidance_callback(
+            encode_std(
+                {
+                    "status": "blocked_hold",
+                    "hold_position": True,
+                }
+            )
+        )
+
+        node._follow_smoke_step()
+        assert node._state == MissionState.FOLLOW_SMOKE_BEARING
+
+        fake_time_s = 103.0
+        node._follow_smoke_step()
+
+        assert node._state == MissionState.FAILED
+        assert "LiDAR planner" in node._failed_reason
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
 def test_centered_valid_smoke_locks_course_without_second_frame():
     rclpy.init()
     node = MissionManagerNode()
@@ -170,7 +201,7 @@ def test_follow_refines_locked_course_from_live_smoke():
         rclpy.shutdown()
 
 
-def test_hover_releases_from_centered_look_down_fire():
+def test_hover_releases_from_centered_thermal_alignment():
     rclpy.init()
     node = MissionManagerNode()
     try:
@@ -184,20 +215,19 @@ def test_hover_releases_from_centered_look_down_fire():
         )
         node._state = MissionState.HOVER_OVER_FIRE
         node._hover_started_s = 8.0
-        node._overhead = {"valid": True}
-        node._fire = {
-            "valid": True,
-            "age_s": 0.0,
-            "camera_mode": "LOOK_DOWN",
-            "fire_base_visible": True,
-            "image_error_x": 0.02,
-            "image_error_y": 0.01,
-            "bbox_center_y": 60.0,
-            "bbox_bottom_y": 90.0,
-            "image_height": 100,
-        }
-        node._last_fire_s = fake_time_s
-        node._fire_seen_times = [fake_time_s]
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": True,
+                    "valid": True,
+                    "centered": True,
+                    "image_error_x": 0.02,
+                    "image_error_y": 0.01,
+                    "stable_s": 1.4,
+                    "max_temperature_k": 850.0,
+                }
+            )
+        )
 
         node._hover_step()
 
@@ -217,7 +247,6 @@ def test_look_down_centers_on_thermal_alignment_without_release():
         node._velocity_pub.publish = lambda msg: velocity_commands.append(decode_std(msg))
         node._state = MissionState.VISUAL_SERVO_TO_FIRE
         node._vehicle = {"heading_ned_rad": 0.0}
-        node._overhead = {"valid": False}
         node._thermal_callback(
             encode_std(
                 {
@@ -283,6 +312,90 @@ def test_complete_clears_latched_land_request():
 
         assert land_requests
         assert '"land":false' in land_requests[-1].data
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_verify_suppression_requires_thermal_cooldown():
+    rclpy.init()
+    node = MissionManagerNode()
+    try:
+        fake_time_s = 10.0
+        node._now_s = lambda: fake_time_s
+        node.set_parameters(
+            [
+                Parameter("suppression_cool_max_temperature_k", Parameter.Type.DOUBLE, 380.0),
+                Parameter("suppression_cool_hold_s", Parameter.Type.DOUBLE, 1.0),
+            ]
+        )
+        node._state = MissionState.VERIFY_SUPPRESSION
+        node._payload = {"state": "success", "success": True}
+        node._release_temperature_baseline_k = 900.0
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": True,
+                    "valid": False,
+                    "max_temperature_k": 700.0,
+                }
+            )
+        )
+
+        node._verify_suppression_step()
+
+        assert node._state == MissionState.VERIFY_SUPPRESSION
+
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": False,
+                    "valid": False,
+                    "max_temperature_k": 320.0,
+                }
+            )
+        )
+        node._verify_suppression_step()
+        assert node._state == MissionState.VERIFY_SUPPRESSION
+
+        fake_time_s = 11.2
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": False,
+                    "valid": False,
+                    "max_temperature_k": 320.0,
+                }
+            )
+        )
+        node._verify_suppression_step()
+        assert node._state == MissionState.LAND
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_payload_failure_marks_mission_failed():
+    rclpy.init()
+    node = MissionManagerNode()
+    try:
+        node._state = MissionState.RELEASE_PAYLOAD
+        node._payload_requested = True
+        node._payload = {"state": "failed", "detail": "contact never reached fire"}
+        node._thermal_callback(
+            encode_std(
+                {
+                    "detected": True,
+                    "valid": True,
+                    "max_temperature_k": 900.0,
+                }
+            )
+        )
+
+        node._release_payload_step()
+
+        assert node._state == MissionState.FAILED
+        assert node._failed_reason == "contact never reached fire"
     finally:
         node.destroy_node()
         rclpy.shutdown()

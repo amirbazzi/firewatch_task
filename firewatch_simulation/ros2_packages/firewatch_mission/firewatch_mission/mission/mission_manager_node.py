@@ -1,15 +1,25 @@
+"""High-level autonomous FireWatch mission manager.
+
+The node coordinates mission phases from takeoff through smoke search, LiDAR
+navigation, thermal fire centering, payload release, cooldown verification, and
+landing. It consumes only onboard-style perception and navigation topics; any
+Gazebo-specific effects stay behind the suppression simulation adapter.
+"""
+
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
+from firewatch_mission.common.frames import body_to_ned_velocity
 from firewatch_mission.common.frames import bearing_to_ned_velocity
 from firewatch_mission.common.frames import wrap_pi
-from firewatch_mission.common.frames import body_to_ned_velocity
 from firewatch_mission.common.geometry import clamp
 from firewatch_mission.common.geometry import horizontal_image_angle
 from firewatch_mission.common.geometry import image_error_to_ned_bearing
@@ -43,6 +53,9 @@ class MissionManagerNode(Node):
         self.declare_parameter("detector_request_interval_s", 1.2)
         self.declare_parameter("camera_hfov_deg", 90.0)
         self.declare_parameter("airborne_altitude_fraction", 0.85)
+        self.declare_parameter("takeoff_timeout_s", 45.0)
+        self.declare_parameter("search_timeout_s", 180.0)
+        self.declare_parameter("blocked_path_timeout_s", 18.0)
         self.declare_parameter("smoke_memory_s", 22.0)
         self.declare_parameter("smoke_bearing_update_alpha", 0.12)
         self.declare_parameter("smoke_bearing_update_gate_deg", 18.0)
@@ -72,12 +85,20 @@ class MissionManagerNode(Node):
         self.declare_parameter("look_down_bearing_step_speed_m_s", 0.35)
         self.declare_parameter("thermal_alignment_max_age_s", 0.8)
         self.declare_parameter("fire_visual_servo_min_bottom_fraction", 0.70)
+        self.declare_parameter("fire_release_altitude_m", 5.75)
+        self.declare_parameter("fire_release_altitude_tolerance_m", 0.25)
         self.declare_parameter("hover_hold_s", 1.2)
         self.declare_parameter("payload_release_timeout_s", 8.0)
+        self.declare_parameter("suppression_cool_max_temperature_k", 380.0)
+        self.declare_parameter("suppression_cool_delta_k", 180.0)
+        self.declare_parameter("suppression_cool_hold_s", 1.2)
+        self.declare_parameter("suppression_verify_timeout_s", 12.0)
         self.declare_parameter("complete_land_timeout_s", 8.0)
+        self.declare_parameter("summary_log_dir", "/home/adamhaz/firewatch_debug/mission_summaries")
 
         self._state = MissionState.INIT
         self._state_started_s = self._now_s()
+        self._mission_started_s = self._state_started_s
         self._vehicle: dict = {}
         self._smoke: dict = {}
         self._last_valid_smoke: dict = {}
@@ -123,16 +144,21 @@ class MissionManagerNode(Node):
         self._last_look_down_fire_measurement_s = -1.0
         self._fire_seen_times: list[float] = []
         self._fire_search_seen_times: list[float] = []
-        self._overhead: dict = {}
         self._thermal: dict = {}
         self._last_thermal_s = -1.0
         self._payload: dict = {}
         self._payload_requested = False
         self._hover_started_s = -1.0
+        self._suppression_verify_started_s = -1.0
+        self._suppression_cool_started_s = -1.0
+        self._release_temperature_baseline_k: float | None = None
         self._look_down_no_fire_started_s = -1.0
         self._look_down_step_until_s = -1.0
         self._last_takeoff_wait_log_s = -1.0
         self._avoidance: dict = {}
+        self._blocked_path_started_s = -1.0
+        self._failed_reason = ""
+        self._terminal_summary_written = False
 
         self._arm_pub = self.create_publisher(String, "/firewatch/vehicle/arm", 10)
         self._land_pub = self.create_publisher(String, "/firewatch/vehicle/land", 10)
@@ -143,11 +169,11 @@ class MissionManagerNode(Node):
         self._payload_pub = self.create_publisher(String, "/firewatch/payload/release_request", 10)
         self._detector_request_pub = self.create_publisher(String, "/firewatch/perception/detect_once", 10)
         self._state_pub = self.create_publisher(String, "/firewatch/mission/state", 10)
+        self._summary_pub = self.create_publisher(String, "/firewatch/mission/summary", 10)
 
         self.create_subscription(String, "/firewatch/vehicle/state", self._vehicle_callback, 10)
         self.create_subscription(String, "/firewatch/target/smoke_bearing", self._smoke_callback, 10)
         self.create_subscription(String, "/firewatch/target/fire_lock", self._fire_callback, 10)
-        self.create_subscription(String, "/firewatch/target/overhead_alignment", self._overhead_callback, 10)
         self.create_subscription(String, "/firewatch/target/thermal_alignment", self._thermal_callback, 10)
         self.create_subscription(String, "/firewatch/nav/avoidance_status", self._avoidance_callback, 10)
         self.create_subscription(String, "/firewatch/payload/status", self._payload_callback, 10)
@@ -196,9 +222,6 @@ class MissionManagerNode(Node):
                 float(self.get_parameter("fire_search_fallback_window_s").value),
             )
 
-    def _overhead_callback(self, msg: String) -> None:
-        self._overhead = decode_std(msg)
-
     def _thermal_callback(self, msg: String) -> None:
         self._thermal = decode_std(msg)
         self._last_thermal_s = self._now_s()
@@ -233,6 +256,8 @@ class MissionManagerNode(Node):
             self._verify_suppression_step()
         elif self._state == MissionState.LAND:
             self._land_step()
+        elif self._state == MissionState.FAILED:
+            self._failed_step()
 
     def _takeoff_step(self) -> None:
         altitude = float(self.get_parameter("search_altitude_m").value)
@@ -252,10 +277,16 @@ class MissionManagerNode(Node):
         if bool(self._vehicle.get("armed", False)) and reached_altitude:
             self._transition(MissionState.SEARCH_SMOKE)
             return
+        if self._state_elapsed_s() > float(self.get_parameter("takeoff_timeout_s").value):
+            self._fail("takeoff timed out before reaching commanded altitude")
+            return
         if not bool(self._vehicle.get("valid", False)):
             self._log_takeoff_wait("waiting for fresh PX4 local-position feedback")
 
     def _search_smoke_step(self) -> None:
+        if self._state_elapsed_s() > float(self.get_parameter("search_timeout_s").value):
+            self._fail("smoke search timed out")
+            return
         self._gimbal_pub.publish(encode_std({"mode": "SEARCH_SMOKE"}))
         self._bearing_pub.publish(encode_std({"valid": False}))
 
@@ -439,6 +470,9 @@ class MissionManagerNode(Node):
         self._clear_detection_request()
 
     def _follow_smoke_step(self) -> None:
+        if self._path_blocked_too_long():
+            self._fail("LiDAR planner remained blocked while following smoke bearing")
+            return
         self._request_detector_frame(
             context="follow_smoke_bearing",
             requested_heading_ned_rad=self._current_heading(),
@@ -570,6 +604,30 @@ class MissionManagerNode(Node):
             )
         )
 
+    def _hold_release_altitude(self) -> None:
+        self._velocity_pub.publish(
+            encode_std(
+                {
+                    "type": "velocity",
+                    "frame": "ned",
+                    "velocity": [0.0, 0.0, 0.0],
+                    "altitude_m": self._release_altitude_m(),
+                    "yaw_ned_rad": float(self._vehicle.get("heading_ned_rad", 0.0)),
+                }
+            )
+        )
+
+    def _release_altitude_m(self) -> float:
+        return max(
+            float(self.get_parameter("search_altitude_m").value),
+            float(self.get_parameter("fire_release_altitude_m").value),
+        )
+
+    def _at_release_altitude(self) -> bool:
+        altitude = -float(self._vehicle.get("z_ned", -self._release_altitude_m()))
+        tolerance = max(0.05, float(self.get_parameter("fire_release_altitude_tolerance_m").value))
+        return abs(altitude - self._release_altitude_m()) <= tolerance
+
     def _publish_look_down_fire_centering_velocity(self, fire: dict) -> None:
         max_speed = 0.35 * float(self.get_parameter("visual_servo_speed_scale").value)
         forward = clamp(-0.35 * float(fire.get("image_error_y", 0.0)), -max_speed, max_speed)
@@ -632,26 +690,28 @@ class MissionManagerNode(Node):
                     "type": "velocity",
                     "frame": "ned",
                     "velocity": [0.0, 0.0, 0.0],
-                    "altitude_m": float(self.get_parameter("search_altitude_m").value),
+                    "altitude_m": self._release_altitude_m(),
                     "yaw_ned_rad": float(self._vehicle.get("heading_ned_rad", 0.0)),
                 }
             )
         )
+        if not self._at_release_altitude() or not self._release_ready():
+            self._hover_started_s = -1.0
+            return
         if self._hover_started_s < 0.0:
             self._hover_started_s = self._now_s()
-        if (
-            self._now_s() - self._hover_started_s >= float(self.get_parameter("hover_hold_s").value)
-            and self._release_ready()
-        ):
+        if self._now_s() - self._hover_started_s >= float(self.get_parameter("hover_hold_s").value):
             self._transition(MissionState.RELEASE_PAYLOAD)
 
     def _release_payload_step(self) -> None:
         self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
+        self._hold_release_altitude()
         if not self._release_ready():
             self._transition(MissionState.HOVER_OVER_FIRE)
             return
         if not self._payload_requested:
             self._payload_requested = True
+            self._release_temperature_baseline_k = self._current_thermal_max_temperature()
             heading = float(self._vehicle.get("heading_ned_rad", 0.0))
             self._payload_pub.publish(
                 encode_std(
@@ -666,17 +726,42 @@ class MissionManagerNode(Node):
             )
             self.get_logger().info("Payload release requested.")
         state = str(self._payload.get("state", ""))
-        if state in ("released", "success") or self._state_elapsed_s() > float(self.get_parameter("payload_release_timeout_s").value):
+        if state == "failed":
+            self._fail(str(self._payload.get("detail", "payload release failed")))
+            return
+        if state in ("cooling", "success"):
             self._transition(MissionState.VERIFY_SUPPRESSION)
+            return
+        if self._state_elapsed_s() > float(self.get_parameter("payload_release_timeout_s").value):
+            self._fail("payload release timed out before contact")
 
     def _verify_suppression_step(self) -> None:
-        if bool(self._payload.get("success", False)):
+        self._gimbal_pub.publish(encode_std({"mode": "LOOK_DOWN"}))
+        self._hold_release_altitude()
+        if self._suppression_verify_started_s < 0.0:
+            self._suppression_verify_started_s = self._now_s()
+        if self._thermal_cooldown_confirmed():
+            self.get_logger().info("Suppression verified by thermal cooldown.")
             self._transition(MissionState.LAND)
+            return
+        if self._now_s() - self._suppression_verify_started_s > float(
+            self.get_parameter("suppression_verify_timeout_s").value
+        ):
+            self._fail("suppression thermal verification timed out")
 
     def _land_step(self) -> None:
         self._land_pub.publish(encode_std({"land": True}))
-        if bool(self._vehicle.get("landed", False)) or self._state_elapsed_s() > float(self.get_parameter("complete_land_timeout_s").value):
+        if bool(self._vehicle.get("landed", False)):
             self._transition(MissionState.COMPLETE)
+            return
+        if self._state_elapsed_s() > float(self.get_parameter("complete_land_timeout_s").value):
+            self._fail("landing timed out")
+
+    def _failed_step(self) -> None:
+        self._bearing_pub.publish(encode_std({"valid": False}))
+        self._publish_zero_velocity()
+        self._land_pub.publish(encode_std({"land": True}))
+        self._write_terminal_summary()
 
     def _transition(self, next_state: MissionState) -> None:
         if next_state == self._state:
@@ -709,6 +794,7 @@ class MissionManagerNode(Node):
             self._clear_detection_request()
             self._position_hold_xy_ned = None
             self._smoke_source_started_s = -1.0
+            self._blocked_path_started_s = -1.0
         elif next_state == MissionState.VISUAL_SERVO_TO_FIRE:
             self._clear_detection_request()
             self._position_hold_xy_ned = None
@@ -719,15 +805,81 @@ class MissionManagerNode(Node):
             self._position_hold_xy_ned = self._current_xy()
             self._look_down_no_fire_started_s = -1.0
             self._look_down_step_until_s = -1.0
+            self._suppression_verify_started_s = -1.0
+            self._suppression_cool_started_s = -1.0
+        elif next_state == MissionState.RELEASE_PAYLOAD:
+            self._suppression_verify_started_s = -1.0
+            self._suppression_cool_started_s = -1.0
+        elif next_state == MissionState.VERIFY_SUPPRESSION:
+            self._suppression_verify_started_s = -1.0
+            self._suppression_cool_started_s = -1.0
         elif next_state == MissionState.COMPLETE:
             self._bearing_pub.publish(encode_std({"valid": False}))
             self._land_pub.publish(encode_std({"land": False}))
+            self._write_terminal_summary()
+        elif next_state == MissionState.FAILED:
+            self._bearing_pub.publish(encode_std({"valid": False}))
+            self._write_terminal_summary()
         self.get_logger().info(f"Mission state: {self._state.value}")
+
+    def _fail(self, reason: str) -> None:
+        if self._state in (MissionState.COMPLETE, MissionState.FAILED):
+            return
+        self._failed_reason = reason
+        self.get_logger().error(f"Mission failed: {reason}")
+        self._transition(MissionState.FAILED)
 
     def _publish_state(self) -> None:
         self._state_pub.publish(
-            encode_std({"state": self._state.value, "elapsed_s": self._state_elapsed_s()})
+            encode_std(
+                {
+                    "state": self._state.value,
+                    "elapsed_s": self._state_elapsed_s(),
+                    "failed_reason": self._failed_reason,
+                }
+            )
         )
+
+    def _write_terminal_summary(self) -> None:
+        if self._terminal_summary_written:
+            return
+        if self._state not in (MissionState.COMPLETE, MissionState.FAILED):
+            return
+        self._terminal_summary_written = True
+        summary = {
+            "result": "failed" if self._state == MissionState.FAILED else "complete",
+            "state": self._state.value,
+            "failed_reason": self._failed_reason,
+            "mission_elapsed_s": self._now_s() - self._mission_started_s,
+            "locked_bearing_deg": (
+                math.degrees(self._locked_smoke_bearing_rad)
+                if self._locked_smoke_bearing_rad is not None
+                else None
+            ),
+            "course_source": self._locked_course_source,
+            "release_temperature_baseline_k": self._release_temperature_baseline_k,
+            "latest_thermal_max_temperature_k": self._current_thermal_max_temperature(),
+            "payload": self._payload,
+            "vehicle": {
+                "x_ned": self._vehicle.get("x_ned"),
+                "y_ned": self._vehicle.get("y_ned"),
+                "z_ned": self._vehicle.get("z_ned"),
+                "landed": self._vehicle.get("landed"),
+            },
+        }
+        self._summary_pub.publish(encode_std(summary))
+        summary_dir = Path(str(self.get_parameter("summary_log_dir").value)).expanduser()
+        if not str(summary_dir):
+            return
+        try:
+            summary_dir.mkdir(parents=True, exist_ok=True)
+            stamp_ms = int(self._now_s() * 1000)
+            (summary_dir / f"mission_summary_{stamp_ms}.json").write_text(
+                json.dumps(summary, indent=2, sort_keys=True),
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            self.get_logger().warning(f"Could not write mission summary: {exc}")
 
     def _request_detector_frame(
         self,
@@ -1160,6 +1312,22 @@ class MissionManagerNode(Node):
         )
         return len(self._fire_search_seen_times) >= int(self.get_parameter("fire_search_fallback_count").value)
 
+    def _path_blocked_too_long(self) -> bool:
+        """Fail only on sustained planner blockage, not normal planning holds."""
+
+        status = str(self._avoidance.get("status", ""))
+        blocked = bool(self._avoidance.get("hold_position", False)) and status == "blocked_hold"
+        if not blocked:
+            self._blocked_path_started_s = -1.0
+            return False
+        now_s = self._now_s()
+        if self._blocked_path_started_s < 0.0:
+            self._blocked_path_started_s = now_s
+            return False
+        return now_s - self._blocked_path_started_s >= float(
+            self.get_parameter("blocked_path_timeout_s").value
+        )
+
     def _smoke_source_ready(self) -> bool:
         smoke = self._recent_smoke()
         if smoke is None or not bool(smoke.get("valid", False)):
@@ -1273,11 +1441,8 @@ class MissionManagerNode(Node):
         bottom_fraction = float(fire.get("bbox_bottom_y", 0.0)) / image_height
         return bottom_fraction >= float(self.get_parameter("fire_visual_servo_min_bottom_fraction").value)
 
-    def _overhead_release_ready(self) -> bool:
-        return self._thermal_release_ready() or bool(self._overhead.get("valid", False))
-
     def _release_ready(self) -> bool:
-        return self._overhead_release_ready()
+        return self._thermal_release_ready()
 
     def _live_thermal_alignment(self) -> dict | None:
         if not bool(self._thermal.get("detected", False)):
@@ -1293,6 +1458,47 @@ class MissionManagerNode(Node):
     def _thermal_release_ready(self) -> bool:
         thermal = self._live_thermal_alignment()
         return thermal is not None and bool(thermal.get("valid", False))
+
+    def _current_thermal_max_temperature(self) -> float | None:
+        if self._last_thermal_s < 0.0:
+            return None
+        if self._now_s() - self._last_thermal_s > float(self.get_parameter("thermal_alignment_max_age_s").value):
+            return None
+        value = self._thermal.get("max_temperature_k")
+        if value is None:
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    def _thermal_cooldown_confirmed(self) -> bool:
+        max_temp = self._current_thermal_max_temperature()
+        if max_temp is None:
+            self._suppression_cool_started_s = -1.0
+            return False
+        absolute_cool = max_temp <= float(self.get_parameter("suppression_cool_max_temperature_k").value)
+        baseline = self._release_temperature_baseline_k
+        relative_cool = (
+            baseline is not None
+            and baseline - max_temp >= float(self.get_parameter("suppression_cool_delta_k").value)
+        )
+        hot_region_gone = not bool(self._thermal.get("detected", False))
+        if not (absolute_cool or (relative_cool and hot_region_gone)):
+            self._suppression_cool_started_s = -1.0
+            return False
+        now_s = self._now_s()
+        if self._suppression_cool_started_s < 0.0:
+            self._suppression_cool_started_s = now_s
+            self.get_logger().info(
+                "Thermal cooldown candidate: "
+                f"max={max_temp:.1f}K, "
+                f"release_baseline={baseline if baseline is not None else 'unknown'}"
+            )
+            return False
+        return now_s - self._suppression_cool_started_s >= float(
+            self.get_parameter("suppression_cool_hold_s").value
+        )
 
     def _trim_seen_times(self, seen_times: list[float], window_s: float) -> None:
         cutoff = self._now_s() - window_s

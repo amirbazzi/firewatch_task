@@ -1,3 +1,5 @@
+"""Mission state names and a compact pure transition helper for unit tests."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,6 +19,7 @@ class MissionState(str, Enum):
     VERIFY_SUPPRESSION = "verify_suppression"
     LAND = "land"
     COMPLETE = "complete"
+    FAILED = "failed"
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,9 @@ firewatch_mission_manager:
     detector_request_interval_s: 2.5
     camera_hfov_deg: 114.59155902616465
     airborne_altitude_fraction: 0.85
+    takeoff_timeout_s: 45.0
+    search_timeout_s: 180.0
+    blocked_path_timeout_s: 18.0
     smoke_memory_s: 22.0
     smoke_bearing_update_alpha: 0.35
     smoke_bearing_update_gate_deg: 45.0
@@ -45,9 +48,16 @@ firewatch_mission_manager:
     look_down_bearing_step_speed_m_s: 0.35
     thermal_alignment_max_age_s: 0.8
     fire_visual_servo_min_bottom_fraction: 0.45
+    fire_release_altitude_m: 5.75
+    fire_release_altitude_tolerance_m: 0.25
     hover_hold_s: 1.2
     payload_release_timeout_s: 8.0
+    suppression_cool_max_temperature_k: 380.0
+    suppression_cool_delta_k: 180.0
+    suppression_cool_hold_s: 1.2
+    suppression_verify_timeout_s: 12.0
     complete_land_timeout_s: 8.0
+    summary_log_dir: /home/adamhaz/firewatch_debug/mission_summaries
 
 firewatch_obstacle_avoidance:
   ros__parameters:
@@ -143,11 +153,14 @@ firewatch_suppression:
   ros__parameters:
     world_name: firewatch
     fire_model_name: firewatch_fire
-    payload_sphere_radius_m: 3.5
+    payload_sphere_radius_m: 0.35
     payload_sphere_mass_kg: 0.6
     payload_drop_offset_m: 0.65
     payload_powder_burst_length_m: 5.0
     payload_powder_burst_lateral_spread_m: 0.75
+    suppressed_fire_world_x: 18.0
+    suppressed_fire_world_y: 0.0
+    suppressed_fire_world_z: 0.0
     verify_timeout_s: 8.0
 
 firewatch_offboard_commander:

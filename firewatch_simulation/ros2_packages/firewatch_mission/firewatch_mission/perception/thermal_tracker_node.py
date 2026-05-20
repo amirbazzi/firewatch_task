@@ -1,3 +1,5 @@
+"""Thermal image alignment node for final fire centering and cooldown checks."""
+
 from __future__ import annotations
 
 import json
@@ -71,8 +73,9 @@ class ThermalTrackerNode(Node):
         if temperatures is None:
             self._publish_alignment(False, now_s)
             return
+        stats = self._temperature_stats(temperatures)
         result = self._detect_hot_region(temperatures, now_s)
-        self._publish_alignment(result is not None, now_s, result)
+        self._publish_alignment(result is not None, now_s, result, stats)
         self._maybe_save_debug_frame(temperatures, now_s, result)
 
     def _mission_state_callback(self, msg: String) -> None:
@@ -179,7 +182,21 @@ class ThermalTrackerNode(Node):
             "centroid_y": cy,
         }
 
-    def _publish_alignment(self, detected: bool, stamp_s: float, result: dict | None = None) -> None:
+    def _temperature_stats(self, temperatures: np.ndarray) -> dict:
+        return {
+            "min_temperature_k": float(np.min(temperatures)),
+            "max_temperature_k": float(np.max(temperatures)),
+            "mean_temperature_k": float(np.mean(temperatures)),
+            "background_temperature_k": float(np.percentile(temperatures, 50.0)),
+        }
+
+    def _publish_alignment(
+        self,
+        detected: bool,
+        stamp_s: float,
+        result: dict | None = None,
+        stats: dict | None = None,
+    ) -> None:
         data = {
             "detected": detected,
             "valid": False,
@@ -192,12 +209,19 @@ class ThermalTrackerNode(Node):
             "age_s": 0.0,
             "source": "thermal",
         }
+        if stats is not None:
+            data.update(stats)
         if result is not None:
             data.update(result)
         self._alignment_pub.publish(encode_std(data))
 
     def _maybe_save_debug_frame(self, temperatures: np.ndarray, stamp_s: float, result: dict | None) -> None:
-        if self._mission_state not in {"visual_servo_to_fire", "hover_over_fire", "release_payload"}:
+        if self._mission_state not in {
+            "visual_servo_to_fire",
+            "hover_over_fire",
+            "release_payload",
+            "verify_suppression",
+        }:
             return
         save_dir_param = str(self.get_parameter("debug_save_dir").value).strip()
         max_images = int(self.get_parameter("debug_save_max_images").value)
