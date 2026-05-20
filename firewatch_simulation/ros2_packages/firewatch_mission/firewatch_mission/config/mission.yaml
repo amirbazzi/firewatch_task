@@ -108,7 +108,6 @@ firewatch_gazebo_bearing_visualizer:
     enabled: true
     update_hz: 4.0
     visual_z_offset_m: 0.6
-    locked_arrow_length_m: 12.0
     lidar_arrow_length_m: 8.0
     arrow_radius_m: 0.08
     lidar_positive_angle_is_left: true

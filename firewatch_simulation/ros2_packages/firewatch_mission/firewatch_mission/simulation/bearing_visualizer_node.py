@@ -1,3 +1,5 @@
+"""Draw the LiDAR steering vector in Gazebo for demo inspection."""
+
 from __future__ import annotations
 
 import base64
@@ -27,7 +29,6 @@ class GazeboBearingVisualizerNode(Node):
         self.declare_parameter("enabled", True)
         self.declare_parameter("update_hz", 4.0)
         self.declare_parameter("visual_z_offset_m", 0.6)
-        self.declare_parameter("locked_arrow_length_m", 12.0)
         self.declare_parameter("lidar_arrow_length_m", 8.0)
         self.declare_parameter("arrow_radius_m", 0.08)
         self.declare_parameter("lidar_positive_angle_is_left", True)
@@ -35,25 +36,18 @@ class GazeboBearingVisualizerNode(Node):
         self._world_name = str(self.get_parameter("world_name").value)
         self._gz = GzNode()
         self._vehicle: dict | None = None
-        self._bearing: dict | None = None
         self._avoidance: dict | None = None
-        self._locked_spawned = False
         self._lidar_spawned = False
         self._spawn_warned = False
 
         self.create_subscription(String, "/firewatch/vehicle/state", self._vehicle_callback, 10)
-        self.create_subscription(String, "/firewatch/nav/desired_bearing", self._bearing_callback, 10)
         self.create_subscription(String, "/firewatch/nav/avoidance_status", self._avoidance_callback, 10)
         self.create_timer(1.0 / max(1.0, float(self.get_parameter("update_hz").value)), self._timer_callback)
-        self.get_logger().info("Gazebo bearing visualizer ready.")
+        self.get_logger().info("Gazebo LiDAR steering visualizer ready.")
 
     def _vehicle_callback(self, msg: String) -> None:
         data = decode_std(msg)
         self._vehicle = data if bool(data.get("valid", False)) else None
-
-    def _bearing_callback(self, msg: String) -> None:
-        data = decode_std(msg)
-        self._bearing = data if bool(data.get("valid", False)) else None
 
     def _avoidance_callback(self, msg: String) -> None:
         data = decode_std(msg)
@@ -70,19 +64,6 @@ class GazeboBearingVisualizerNode(Node):
         z_up = -float(self._vehicle.get("z_ned", 0.0)) + float(self.get_parameter("visual_z_offset_m").value)
         x_enu = y_ned
         y_enu = x_ned
-
-        if self._bearing is not None:
-            if not self._locked_spawned:
-                self._locked_spawned = self._spawn_arrow(
-                    name="firewatch_locked_bearing_vector",
-                    length_m=max(1.0, float(self.get_parameter("locked_arrow_length_m").value)),
-                    radius_m=max(0.02, float(self.get_parameter("arrow_radius_m").value)),
-                    rgba=(0.05, 1.0, 0.12, 0.78),
-                )
-                if not self._locked_spawned:
-                    return
-            bearing_ned = float(self._bearing.get("bearing_ned_rad", 0.0))
-            self._set_model_pose("firewatch_locked_bearing_vector", x_enu, y_enu, z_up, ned_yaw_to_enu(bearing_ned))
 
         if self._avoidance is not None and not bool(self._avoidance.get("hold_position", False)):
             if not self._lidar_spawned:

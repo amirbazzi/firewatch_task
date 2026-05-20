@@ -6,7 +6,7 @@
 - Smoke acquisition comes from gimbal RGB detections and image-derived bearing geometry.
 - Obstacle avoidance uses local 360-degree LiDAR planning toward the locked bearing.
 - Final fire alignment uses downward thermal image centering, not world pose.
-- The Gazebo bearing visualizer is debug-only and publishes no navigation commands.
+- The Gazebo LiDAR steering visualizer is debug-only and publishes no navigation commands.
 - The Gazebo suppression node is a replaceable simulation adapter behind payload request/status topics.
 
 ## Terminal Outcomes

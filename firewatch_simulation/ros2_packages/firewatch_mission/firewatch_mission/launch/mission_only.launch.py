@@ -26,7 +26,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "debug_visualizer",
                 default_value="true",
-                description="Draw desired-bearing and LiDAR steering arrows in Gazebo.",
+                description="Draw the LiDAR steering arrow in Gazebo.",
             ),
             DeclareLaunchArgument(
                 "simulation_suppression",

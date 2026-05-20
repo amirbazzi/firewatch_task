@@ -98,7 +98,7 @@ cd firewatch_simulation
 ./scripts/run_fire_search_mission.sh
 ```
 
-To run the modular demo profile, including the Gazebo bearing visualizer and simulated suppression adapter:
+To run the modular demo profile, including the Gazebo LiDAR steering visualizer and simulated suppression adapter:
 
 ```bash
 cd firewatch_simulation
@@ -178,7 +178,7 @@ If you want a replayable Gazebo state log instead of a video, run Gazebo with `g
 
 ## Demo vs Evaluation
 
-- `firewatch_gazebo_bearing_visualizer` is a visualization aid only. It draws locked-bearing and LiDAR steering arrows in Gazebo and does not publish commands.
+- `firewatch_gazebo_bearing_visualizer` is a visualization aid only. It draws the LiDAR steering arrow in Gazebo and does not publish commands.
 - `firewatch_suppression` is the simulation adapter. It converts a payload release request into a Gazebo payload, contact check, cold fire replacement, and payload status. Its configured fire pose is used only to respawn the cooled visual at the original simulator fire location after contact. It is isolated behind `/firewatch/payload/...` topics so a real or evaluation-specific suppressor can replace it.
 - The mission manager treats payload failure, takeoff timeout, search timeout, blocked LiDAR planning, cooldown timeout, and landing timeout as terminal failures.
 
