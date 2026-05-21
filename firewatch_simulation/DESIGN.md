@@ -1,7 +1,7 @@
 # FireWatch System Design Document
 
 Document ID: FW-SDD-001  
-Revision: 2  
+Revision: 3  
 Date: 2026-05-21  
 Project: FireWatch PX4/Gazebo/ROS 2 Simulation
 
@@ -42,6 +42,16 @@ The FireWatch mission proceeds as follows:
 11. The mission verifies thermal cooldown and lands.
 
 The mission manager does not use the known Gazebo fire pose as a target, and it does not store corridor waypoints. Targeting and approach are driven by RGB detections, thermal imagery, LiDAR scans, and PX4 state feedback.
+
+### 1.4 Mission Evidence Images
+
+The following figures are generated from the simulation and detector assets included with this submission. They are used as report evidence for the runnable prototype, not as a claim that the field hardware has already been built.
+
+![Initial simulated vehicle state before autonomous search.](../initial_state.png)
+
+![Gazebo world overview with the wall course, fire region, and operating area.](../world_overview.png)
+
+![Simulated fire and smoke source used as the visual target for RGB perception.](../fire_and_smoke.png)
 
 ## 2. Requirements and Boundaries
 
@@ -221,6 +231,8 @@ The target tracker selects the smoke detection most useful for navigation using:
 
 The selected box is passed to `SmokeBearingStabilizer`, which requires several recent bearing measurements whose angular spread is below a configured limit. Once locked, later measurements refine the bearing only if they fall within an update gate. This prevents a single high plume lobe or false positive from abruptly steering the vehicle.
 
+![RGB smoke bearing lock frame. The detector output is converted into a heading-relative bearing rather than a hard-coded world waypoint.](../smoke_bearing_lock.jpg.jpeg)
+
 ### 5.3 Fire Detection
 
 Fire detections are used for transition decisions and optional look-down RGB alignment. The target tracker rejects fire boxes that are too small, too close to the image edge, below confidence threshold, or stale. A valid fire lock contains:
@@ -232,6 +244,8 @@ Fire detections are used for transition decisions and optional look-down RGB ali
 - Measured NED bearing from image geometry.
 
 The mission uses fire locks as evidence that it has reached the fire area. Final release alignment is still based primarily on thermal tracking.
+
+![RGB fire bearing lock frame used to transition from bearing-follow behavior into final fire acquisition.](../fire_bearing_lock.jpg.jpeg)
 
 ### 5.4 Thermal Alignment and Cooldown
 
@@ -247,6 +261,8 @@ The thermal tracker converts Gazebo thermal image values into Kelvin using the c
 A hot region is accepted only if it exceeds absolute temperature and contrast thresholds and its area is within configured bounds. Alignment becomes valid only after the hot-region centroid remains inside the image-error threshold for the hold duration.
 
 After payload release, the mission records a thermal baseline and requires cooldown before success. Cooldown is defined by configured maximum post-release temperature and minimum temperature drop from the baseline.
+
+The raw thermal image artifact `../fire_thermal_before_suppression.ppm` is included in the repository as the pre-suppression thermal sensor frame. It is kept in its native PPM format for inspection by image tools that support raw portable pixmap data.
 
 ## 6. Navigation and Control Design
 
@@ -351,6 +367,8 @@ The simulated suppression node is not an autonomy source. It does not tell the m
 5. Publish payload status.
 
 The mission still requires thermal cooldown after this visual change.
+
+![Suppression result after the simulated release: the active fire is removed and the cooled footprint / foam visual remains for verification.](../extinguished_fire_and_foam.png)
 
 ### 7.4 Bridge Compatibility
 
@@ -557,7 +575,77 @@ Inspection outputs are written to:
 ~/firewatch_debug/mission_summaries
 ```
 
-## 11. Limitations and Risks
+## 11. Real Aircraft Hardware and Firmware Plan
+
+The runnable prototype uses PX4 SITL because the inherited simulator assets and `x500_gimbal` model are already integrated with PX4/Gazebo. For a physical fire-response drone, the proposed aircraft would use ArduPilot/ArduCopter on a Pixhawk-class controller while preserving the same high-level FireWatch autonomy graph.
+
+### 11.1 Hardware Bill of Materials
+
+| Subsystem | Proposed selection | Reason |
+| --- | --- | --- |
+| Airframe | Heavy-lift octocopter, approximately 1800-2200 mm motor-to-motor class | Provides redundancy, prop clearance, and useful-load margin for payload release hardware and future tether hardware. |
+| Flight controller | Holybro Pixhawk 6C | Supported by both PX4 and ArduPilot, with sufficient IO for sensors, ESC telemetry, payload release, and failsafe wiring. |
+| Firmware | ArduPilot / ArduCopter for the physical drone | Mature heavy multicopter tuning workflow, Mission Planner support, broad payload/servo integration, and configurable failsafes. |
+| Companion computer | NVIDIA Jetson Orin NX or equivalent | Runs ROS 2, YOLO inference, thermal processing, LiDAR planning, mission state management, and logging. |
+| RGB sensor | Forward gimbal RGB camera | Detects smoke/fire bearing during search and approach. |
+| Thermal sensor | Downward thermal camera | Centers over the hottest region and verifies cooldown after suppression. |
+| Obstacle sensor | 360-degree 2D LiDAR, with optional radar/mmWave altimeter | Supports local obstacle avoidance in smoke and low visibility. |
+| Navigation sensors | RTK GNSS, magnetometer, barometer, IMU, rangefinder | Provides outdoor localization and altitude feedback. |
+| Payload system | Three-ball fire-extinguishing release rack | Matches the scoped demo's release-and-verify behavior while allowing repeated drops. |
+| Power / tether interface | External tether power and fluid interface in future revision | Current prototype does not simulate tether physics; the airframe should reserve mass and mounting volume for it. |
+
+### 11.2 Payload and Propulsion Sizing
+
+The proposed payload concept uses three fire-extinguishing balls. Commercial fire-extinguishing balls in the ELIDE/AFO class are typically around `1.3-1.5 kg` each, so this design budgets `1.5 kg` per ball and `4.5 kg` total suppressant payload. A three-ball rack, release servos, wiring, guards, and mounting structure add roughly `2-3 kg`, giving a near-term release payload budget of about `7-8 kg`.
+
+The aircraft is therefore sized with up to `15 kg` useful-load margin. That margin covers the three-ball system, sensor payload, protective mounts, future tether hardware, and a heavier suppressant mechanism if the payload changes from ball drop to hose/nozzle delivery.
+
+Propulsion should use low-KV heavy-lift motors with large propellers rather than high-KV motors with small propellers. A representative choice is:
+
+- `8x` T-MOTOR U12II KV120-class motors.
+- `8x` 30 inch carbon propellers matched to the motor data.
+- `8x` T-MOTOR Alpha 120A HV 12S ESCs or equivalent.
+- 12S high-current power bus for battery development flights, later replaced or supplemented by tether power conditioning.
+
+The ESC choice follows the motor class: U12II KV120-class motors can draw high current near maximum thrust, so a 120A HV ESC gives practical current and thermal margin instead of running the ESC at its limit. Final propeller, battery/tether voltage, and all-up mass must be validated with measured thrust-stand data before flight.
+
+### 11.3 Why ArduPilot for the Real Drone
+
+PX4 remains the right choice for this submission's existing simulator because the world, airframe, and offboard commander are already built around PX4 SITL. For the physical heavy-lift aircraft, ArduPilot is the recommended firmware because:
+
+- ArduCopter has mature support for large multicopters and field tuning workflows.
+- Mission Planner gives practical setup for motor order, ESC calibration, failsafe behavior, payload servo outputs, geofence, and flight-mode testing.
+- Pixhawk 6C is supported by ArduPilot.
+- Payload release can be implemented through ArduPilot servo, relay, or MAVLink command paths.
+- ROS 2 integration is available through ArduPilot DDS interfaces, with MAVLink/MAVROS as a fallback.
+
+### 11.4 Controller Changes for ArduPilot
+
+The current code isolates PX4-specific command publication inside `firewatch_offboard_commander`. That boundary makes the hardware migration straightforward: keep perception, tracking, mission state, thermal verification, and LiDAR planning unchanged, then replace the vehicle-command adapter.
+
+Required controller changes:
+
+- Add `firewatch_ardupilot_commander` beside the current PX4 commander.
+- Replace PX4 `/fmu/in/offboard_control_mode`, `/fmu/in/trajectory_setpoint`, and `/fmu/in/vehicle_command` publication with ArduPilot GUIDED-mode position/velocity setpoints.
+- Map FireWatch arm, land, hold, velocity, and position requests to ArduPilot mode changes and MAVLink/DDS commands.
+- Parse ArduPilot state for armed state, mode, EKF health, landed state, failsafe state, local/global position, velocity, and yaw.
+- Route payload release through an ArduPilot servo/relay command instead of a Gazebo contact adapter.
+- Retune mission parameters for the heavier aircraft: lower cruise speed near obstacles, slower yaw rate, larger vehicle radius, larger clearance margin, longer takeoff/landing timeouts, and gentler acceleration limits.
+- Validate octocopter frame class/type, motor order, thrust expo, ESC calibration, GPS/compass orientation, geofence, RC kill behavior, and emergency land/hold behavior before autonomous release tests.
+
+### 11.5 Tether Expansion
+
+The take-home task requires a tethered drone, but the current demo intentionally scopes tether dynamics out of the runnable simulation. The next engineering step is to add a tether layer on top of the selected airframe and planner:
+
+- Add a ground-station anchor frame and estimate tether length, angle, and tension.
+- Add a maximum tether length constraint to the mission manager.
+- Add no-wrap obstacle costs to the local planner so the path avoids routing the tether around walls, trees, poles, and vehicles.
+- Add tether tension and slack limits as mission failure conditions.
+- Keep the payload/suppression interface stable so a ball-drop rack, tethered hose, or future nozzle controller can all report through `/firewatch/payload/status`.
+
+This keeps the current prototype's autonomy structure useful: perception still finds the target, LiDAR still avoids local obstacles, thermal still verifies cooldown, and the tether layer becomes an additional navigation constraint rather than a rewrite of the mission.
+
+## 12. Limitations and Risks
 
 - JSON-over-`String` messages rely on runtime validation rather than generated ROS message type checking.
 - The LiDAR planner is local and does not remember a global map; maze-like environments may require a map-backed planner.
@@ -566,8 +654,10 @@ Inspection outputs are written to:
 - Thermal thresholds are calibrated for the Gazebo thermal values produced by `x500_gimbal` and `firewatch_fire`.
 - The simulated payload represents release/contact/cooldown logic, not real suppressant physics.
 - CPU inference is intentionally slow and request-gated; higher-speed flight would need faster inference or a different detection schedule.
+- The hardware plan is a concept-level bill of materials. Final motor, propeller, ESC, and structural choices require thrust-stand testing and thermal validation at the expected all-up mass.
+- The current system does not yet model tether dynamics, tether tension, or tether wrapping around obstacles.
 
-## 12. Future Work
+## 13. Future Work
 
 - Replace internal JSON payloads with custom ROS interfaces if the schemas become stable enough to justify generated messages.
 - Add a global or map-backed planner for environments that require backtracking or route memory.
@@ -575,3 +665,13 @@ Inspection outputs are written to:
 - Add automated end-to-end mission assertions from mission summary files.
 - Add fault-injection tests for stale sensors, dropped detector responses, blocked paths, and PX4 failsafe transitions.
 - Add a hardware payload abstraction that uses the same `/firewatch/payload/release_request` and `/firewatch/payload/status` boundary.
+- Implement the ArduPilot commander adapter and run hardware-in-the-loop tests before field flight.
+- Add tether-state topics, no-wrap planning constraints, and tension-based abort conditions.
+
+## 14. References
+
+- ELIDE Fire: fire-extinguishing ball product information and weight class, https://elidefire.elidefire.info/support.htm
+- Drones journal article on UAV fire-extinguishing balls, https://www.mdpi.com/2504-446X/3/1/17
+- T-MOTOR U12II KV120 product data, https://store.tmotor.com/product/u12-v2-kv120-u-efficiency.html
+- Holybro Pixhawk 6C supported firmware, https://docs.holybro.com/autopilot/pixhawk-6c/supported-firmware
+- ArduPilot ROS 2 interfaces, https://ardupilot.org/dev/docs/ros2-interfaces.html
