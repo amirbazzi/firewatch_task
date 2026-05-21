@@ -45,11 +45,11 @@ The mission manager does not use the known Gazebo fire pose as a target, and it 
 
 The following figures are generated from the simulation and detector assets included with this submission. They are used as report evidence for the runnable prototype, not as a claim that the field hardware has already been built.
 
-![Initial simulated vehicle state before autonomous search.](../initial_state.png)
+![Initial simulated vehicle state before autonomous search.](report_images/initial_state.png)
 
-![Gazebo world overview with the wall course, fire region, and operating area.](../world_overview.png)
+![Gazebo world overview with the wall course, fire region, and operating area.](report_images/world_overview.png)
 
-![Simulated fire and smoke source used as the visual target for RGB perception.](../fire_and_smoke.png)
+![Simulated fire and smoke source used as the visual target for RGB perception.](report_images/fire_and_smoke.png)
 
 ## 2. Requirements and Boundaries
 
@@ -229,7 +229,7 @@ The target tracker selects the smoke detection most useful for navigation using:
 
 The selected box is passed to `SmokeBearingStabilizer`, which requires several recent bearing measurements whose angular spread is below a configured limit. Once locked, later measurements refine the bearing only if they fall within an update gate. This prevents a single high plume lobe or false positive from abruptly steering the vehicle.
 
-![RGB smoke bearing lock frame. The detector output is converted into a heading-relative bearing rather than a hard-coded world waypoint.](../smoke_bearing_lock.jpg.jpeg)
+![RGB smoke bearing lock frame. The detector output is converted into a heading-relative bearing rather than a hard-coded world waypoint.](report_images/smoke_bearing_lock.jpg.jpeg)
 
 ### 5.3 Fire Detection
 
@@ -243,7 +243,7 @@ Fire detections are used for transition decisions and optional look-down RGB ali
 
 The mission uses fire locks as evidence that it has reached the fire area. Final release alignment is still based primarily on thermal tracking.
 
-![RGB fire bearing lock frame used to transition from bearing-follow behavior into final fire acquisition.](../fire_bearing_lock.jpg.jpeg)
+![RGB fire bearing lock frame used to transition from bearing-follow behavior into final fire acquisition.](report_images/fire_bearing_lock.jpg.jpeg)
 
 ### 5.4 Thermal Alignment and Cooldown
 
@@ -260,7 +260,7 @@ A hot region is accepted only if it exceeds absolute temperature and contrast th
 
 After payload release, the mission records a thermal baseline and requires cooldown before success. Cooldown is defined by configured maximum post-release temperature and minimum temperature drop from the baseline.
 
-The raw thermal image artifact `../fire_thermal_before_suppression.ppm` is included in the repository as the pre-suppression thermal sensor frame. It is kept in its native PPM format for inspection by image tools that support raw portable pixmap data.
+The raw thermal image artifact `report_images/fire_thermal_before_suppression.ppm` is included in the repository as the pre-suppression thermal sensor frame. It is kept in its native PPM format for inspection by image tools that support raw portable pixmap data.
 
 ## 6. Navigation and Control Design
 
@@ -366,7 +366,7 @@ The simulated suppression node is not an autonomy source. It does not tell the m
 
 The mission still requires thermal cooldown after this visual change.
 
-![Suppression result after the simulated release: the active fire is removed and the cooled footprint / foam visual remains for verification.](../extinguished_fire_and_foam.png)
+![Suppression result after the simulated release: the active fire is removed and the cooled footprint / foam visual remains for verification.](report_images/extinguished_fire_and_foam.png)
 
 ### 7.4 Bridge Compatibility
 
