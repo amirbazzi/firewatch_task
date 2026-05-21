@@ -13,6 +13,17 @@ This bundle contains the code and assets needed to run the autonomous fire-searc
 
 The mission climbs, scans for smoke with the gimbal camera, locks a smoke bearing from image geometry, follows that bearing while planning around walls from 360-degree LiDAR, switches to thermal look-down centering when fire is detected, releases a simulated payload only after stable thermal alignment, verifies that the hot region cools, and then lands. It does not use preconfigured fire coordinates or corridor waypoints.
 
+## Reviewer Menu
+
+For a guided review experience, run:
+
+```bash
+cd firewatch_simulation
+./scripts/reviewer_menu.sh
+```
+
+The menu can open the design report, play `demo_video/firewatch_demo.mp4`, start setup, or print the run commands. If a demo video is hosted externally instead, set `FIREWATCH_DEMO_VIDEO_URL` before launching the menu.
+
 ## AI / Reviewer Setup Checklist
 
 Use this sequence when preparing a fresh Ubuntu 22.04 machine or instructing an AI coding agent to set up the demo environment:
