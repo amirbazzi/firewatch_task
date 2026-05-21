@@ -1,15 +1,15 @@
 # FireWatch Submission Guide
 
-**Branch:** [github.com/amirbazzi/ros_lab/tree/drone_task](https://github.com/amirbazzi/ros_lab/tree/drone_task)  
-**Design report:** [firewatch_simulation/DESIGN.pdf](https://github.com/amirbazzi/ros_lab/blob/drone_task/firewatch_simulation/DESIGN.pdf)  
-**Demo video:** [firewatch_simulation/demo_video/firewatch_demo.mp4](https://github.com/amirbazzi/ros_lab/blob/drone_task/firewatch_simulation/demo_video/firewatch_demo.mp4)  
-**Setup guide:** [firewatch_simulation/README.md](https://github.com/amirbazzi/ros_lab/blob/drone_task/firewatch_simulation/README.md)
+**Repository:** [github.com/amirbazzi/firewatch_task](https://github.com/amirbazzi/firewatch_task)  
+**Design report:** [firewatch_simulation/DESIGN.pdf](https://github.com/amirbazzi/firewatch_task/blob/main/firewatch_simulation/DESIGN.pdf)  
+**Demo video:** [firewatch_simulation/demo_video/firewatch_demo.mp4](https://github.com/amirbazzi/firewatch_task/blob/main/firewatch_simulation/demo_video/firewatch_demo.mp4)  
+**Setup guide:** [firewatch_simulation/README.md](https://github.com/amirbazzi/firewatch_task/blob/main/firewatch_simulation/README.md)
 
 ## Fastest Reviewer Path
 
 ```bash
-git clone --branch drone_task https://github.com/amirbazzi/ros_lab.git
-cd ros_lab/firewatch_simulation
+git clone https://github.com/amirbazzi/firewatch_task.git
+cd firewatch_task/firewatch_simulation
 ./scripts/reviewer_menu.sh
 ```
 
@@ -28,4 +28,4 @@ The design report also explains the proposed real aircraft: a heavy-lift octocop
 
 ## Delivery Note
 
-Branch visibility follows repository visibility. If the repository is private, either make `amirbazzi/ros_lab` public before sending this guide or add the company reviewers as collaborators. A single branch cannot be made public independently from a private repository.
+This submission is packaged as a standalone public repository so reviewers can open the default `main` branch directly without switching branches or accessing unrelated project history.
