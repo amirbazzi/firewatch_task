@@ -13,6 +13,24 @@ This bundle contains the code and assets needed to run the autonomous fire-searc
 
 The mission climbs, scans for smoke with the gimbal camera, locks a smoke bearing from image geometry, follows that bearing while planning around walls from 360-degree LiDAR, switches to thermal look-down centering when fire is detected, releases a simulated payload only after stable thermal alignment, verifies that the hot region cools, and then lands. It does not use preconfigured fire coordinates or corridor waypoints.
 
+## AI / Reviewer Setup Checklist
+
+Use this sequence when preparing a fresh Ubuntu 22.04 machine or instructing an AI coding agent to set up the demo environment:
+
+1. Install ROS 2 Humble and source `/opt/ros/humble/setup.bash`.
+2. Install PX4-Autopilot with Gazebo `gz` support at `~/PX4-Autopilot`.
+3. Install `MicroXRCEAgent` and confirm `MicroXRCEAgent udp4 -p 8888` starts.
+4. Clone this repository and check out the `drone_task` branch.
+5. From the repository root, run:
+
+   ```bash
+   cd firewatch_simulation
+   ./scripts/install_firewatch_assets.sh "$HOME/PX4-Autopilot" "$HOME/ws_px4_ros2"
+   ```
+
+6. Start the demo using the terminal sequence in the `Run` section below.
+7. Use `DESIGN.md` / `DESIGN.pdf` for the hardware, firmware, payload, and ArduPilot migration plan. The runnable simulation remains PX4/Gazebo-based.
+
 ## Mission Phases
 
 1. `takeoff`: PX4 offboard control arms the vehicle and climbs to the configured search altitude.

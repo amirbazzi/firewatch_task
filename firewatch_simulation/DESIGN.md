@@ -1,7 +1,5 @@
 # FireWatch System Design Document
 
-Document ID: FW-SDD-001  
-Revision: 3  
 Date: 2026-05-21  
 Project: FireWatch PX4/Gazebo/ROS 2 Simulation
 
