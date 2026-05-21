@@ -16,8 +16,22 @@ fi
 
 open_target() {
   local target="$1"
-  if command -v xdg-open >/dev/null 2>&1; then
-    xdg-open "$target" >/dev/null 2>&1 &
+  local opened=0
+  if command -v cygpath >/dev/null 2>&1 && command -v rundll32.exe >/dev/null 2>&1; then
+    local win_target
+    win_target="$(cygpath -w "$target")"
+    rundll32.exe url.dll,FileProtocolHandler "$win_target" >/dev/null 2>&1 &
+    opened=1
+  elif command -v xdg-open >/dev/null 2>&1; then
+    if xdg-open "$target" >/dev/null 2>&1 & then
+      opened=1
+    fi
+  elif command -v cmd.exe >/dev/null 2>&1; then
+    cmd.exe /c start "" "$target" >/dev/null 2>&1 || true
+    opened=1
+  fi
+
+  if [[ "$opened" -eq 1 ]]; then
     printf 'Opened: %s\n' "$target"
   else
     printf 'Open this file manually: %s\n' "$target"
@@ -120,6 +134,8 @@ EOF
 
 print_menu() {
   cat <<EOF
+
+WELCOME MR SAYEGH
 
 FireWatch Reviewer Menu
 =======================
